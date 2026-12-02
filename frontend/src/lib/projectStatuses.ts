@@ -14,6 +14,7 @@ export const PROJECT_STATUS_OPTIONS = [
   'proposed',
   'pre_construction',
   'active',
+  'blue_tape',
   'closed',
   'warranty',
   'on_hold',
@@ -28,11 +29,33 @@ export const PROJECT_STATUS_LABEL: Record<string, string> = {
   proposed: 'Proposed',
   pre_construction: 'Pre Construction',
   active: 'Active',
+  blue_tape: 'Blue Tape',
   closed: 'Closed',
   warranty: 'Warranty',
   on_hold: 'On Hold',
   punch_list: 'Punch List',
   lost: 'Lost',
+};
+
+// Still on the tools. The Projects page "Active builds" count and the
+// dashboard use the same idea: Blue Tape is the walkthrough, not a closed job.
+export const FIELD_JOB_STATUSES = new Set<string>(['active', 'blue_tape']);
+
+// Pill colors on the project card. Blue Tape is a cyan painter's-tape hue so
+// it doesn't read as the sky-blue info badge or a foreman's blue chip.
+export const PROJECT_STATUS_BADGE: Record<string, string> = {
+  active: 'bg-green',
+  blue_tape: 'bg-tape',
+  closed: 'bg-green',
+  warranty: 'bg-blue',
+  estimating: 'bg-amber',
+  proposed: 'bg-blue',
+  pre_construction: 'bg-purple',
+  lead: 'bg-gray',
+  vetting: 'bg-gray',
+  punch_list: 'bg-purple',
+  on_hold: 'bg-amber',
+  lost: 'bg-red',
 };
 
 export function projectStatusLabel(status: string): string {

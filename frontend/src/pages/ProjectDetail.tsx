@@ -10,7 +10,7 @@ import { sortInvoices, unpaidAmount, type InvoiceSortKey, type SortDir } from '.
 import type { CalendarEvent, ChangeOrder, CostCodeVariance, Estimate, FinancialSummary, Invoice, InvoiceableItem, Project, ProjectNote, Task } from '../types';
 import { NewNoteModal } from '../components/projects/NewNoteModal';
 import { NewProjectModal } from '../components/projects/NewProjectModal';
-import { statusOptionsIncluding } from '../lib/projectStatuses';
+import { projectStatusLabel, statusOptionsIncluding } from '../lib/projectStatuses';
 import { NewChangeOrderModal } from '../components/change-orders/NewChangeOrderModal';
 import { ChangeOrderDetailModal } from '../components/change-orders/ChangeOrderDetailModal';
 import { CostCodeItemsModal } from '../components/projects/CostCodeItemsModal';
@@ -408,7 +408,7 @@ export default function ProjectDetail() {
           >
             {statusOptionsIncluding(project.status).map((s) => (
               <option key={s} value={s}>
-                {s.replace(/_/g, ' ')}
+                {projectStatusLabel(s)}
               </option>
             ))}
           </select>

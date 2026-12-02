@@ -3,6 +3,7 @@ from collections import defaultdict
 from fastapi import APIRouter, Depends, HTTPException
 
 from ..deps import CurrentUser, get_current_user
+from ..project_statuses import project_status_label
 from ..report_spec import ReportSpec, SOURCE_CONFIG, SpecValidationError, validate_spec
 from ..schemas.reports import ReportCreate, ReportOut, ReportRunResult
 from ..supabase_client import db_delete, db_get, db_post
@@ -23,7 +24,14 @@ def _group_key(row: dict, source: str, group_by: str) -> str:
         cc = row.get("cost_codes") or {}
         return f"{cc['code']} - {cc['name']}" if cc.get("code") else "Uncoded"
     val = row.get(group_by)
-    return str(val) if val not in (None, "") else "Unknown"
+    if val in (None, ""):
+        return "Unknown"
+    # Project status is stored as a key (blue_tape). Reports should show the
+    # same label as the Projects page. Invoice and change-order statuses are
+    # already single words, so this only relabels the projects source.
+    if source == "projects" and group_by == "status":
+        return project_status_label(str(val))
+    return str(val)
 
 
 def _build_query(spec: ReportSpec) -> str:

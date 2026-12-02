@@ -11,6 +11,7 @@
   --amber:#EF9F27;--abg:#FAEEDA;--atx:#854F0B;
   --red:#E24B4A;--rbg:#FCEBEB;--rtx:#A32D2D;
   --blue:#378ADD;--bbg:#E6F1FB;--btx:#185FA5;
+  --tape-bg:#D2F1F8;--tape-tx:#0C4F66;
   --gray-bg:#F1EFE8;--gray-tx:#5F5E5A;
   --purple-bg:#EEEDFE;--purple-tx:#534AB7;
   --brand-tan:#A9A28C;--brand-cream:#F2EFE6;--brand-brown:#7B4B34;--brand-olive:#5F5F52;
@@ -80,6 +81,7 @@ html[data-access="viewer"] select[data-viewer-lock]{pointer-events:none;}
 .bg-blue{background:var(--bbg);color:var(--btx);}
 .bg-gray{background:var(--gray-bg);color:var(--gray-tx);}
 .bg-purple{background:var(--purple-bg);color:var(--purple-tx);}
+.bg-tape{background:var(--tape-bg);color:var(--tape-tx);}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0;}
 .dot-g{background:var(--green);}.dot-a{background:var(--amber);}.dot-r{background:var(--red);}
 

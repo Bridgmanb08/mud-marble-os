@@ -20,6 +20,7 @@ import {
   IconPlus,
 } from '@tabler/icons-react';
 import { api } from '../../api/client';
+import { projectStatusLabel } from '../../lib/projectStatuses';
 import { useAuth } from '../../auth/AuthContext';
 import type { Project } from '../../types';
 
@@ -93,7 +94,7 @@ export function CommandPalette() {
       id: `job-${p.id}`,
       group: 'Jobs',
       label: p.name.replace(/\|.*/, '').trim(),
-      sublabel: p.status,
+      sublabel: projectStatusLabel(p.status),
       icon: IconBriefcase,
       action: () => navigate(`/projects/${p.id}`),
     }));

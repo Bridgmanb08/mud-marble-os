@@ -14,6 +14,7 @@ from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer,
 
 from .. import branding
 from ..deps import CurrentUser, get_current_user
+from ..project_statuses import INACTIVE_PROJECT_STATUSES
 from ..estimate_defaults import DEFAULT_CLOSING_TEXT
 from ..estimate_text_defaults_store import get_or_create_estimate_text_defaults
 from ..pdf_export import (
@@ -77,8 +78,8 @@ async def list_estimates(project_id: Optional[str] = None, _: CurrentUser = Depe
 
 # Projects whose estimates are history rather than live work -- left out of
 # "Reference from another job" so it shows active estimates (leads and
-# everything in between included) instead of every estimate ever made.
-_INACTIVE_PROJECT_STATUSES = {"closed", "lost", "warranty"}
+# everything in between, including Blue Tape) instead of every estimate ever made.
+_INACTIVE_PROJECT_STATUSES = INACTIVE_PROJECT_STATUSES
 _MAX_REFERENCE_ESTIMATES = 150
 _MAX_REFERENCE_RESULTS = 100
 
