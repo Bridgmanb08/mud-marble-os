@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { IconSearch, IconBriefcase } from '@tabler/icons-react';
 import { api } from '../../api/client';
+import { projectStatusLabel } from '../../lib/projectStatuses';
 import type { Project, Task } from '../../types';
 
 interface JobFilterSidebarProps {
@@ -66,7 +67,7 @@ export function JobFilterSidebar({ value, onChange, tasks }: JobFilterSidebarPro
         <option value="">All statuses</option>
         {statuses.map((s) => (
           <option key={s} value={s} style={{ textTransform: 'capitalize' }}>
-            {s.replace(/_/g, ' ')}
+            {projectStatusLabel(s)}
           </option>
         ))}
       </select>

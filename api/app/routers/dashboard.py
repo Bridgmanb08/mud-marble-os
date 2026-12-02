@@ -19,6 +19,7 @@ from ..custom_widget_spec import (
     validate_spec,
 )
 from ..deps import CurrentUser, get_current_user
+from ..project_statuses import FIELD_JOB_STATUSES, OVERDUE_TO_CLOSE_STATUSES
 from ..schemas.custom_widget import CreateCustomWidgetRequest, CustomWidgetOut
 from ..schemas.dashboard import (
     ActivityItem,
@@ -263,7 +264,9 @@ async def get_dashboard(_: CurrentUser = Depends(get_current_user)):
         db_get("lead_stages", "?select=key,is_open"),
     )
 
-    active = [p for p in projects if p.get("status") == "active"]
+    # Blue tape is still an open job (final walkthrough), so it stays in
+    # "Active builds", the health/timeline cards, and the client-contact log.
+    active = [p for p in projects if p.get("status") in FIELD_JOB_STATUSES]
     total_contract_value = sum(p.get("contract_value") or 0 for p in projects)
     total_invoiced = sum(i.get("amount_due") or 0 for i in invoices)
     total_collected = sum(i.get("amount_paid") or 0 for i in invoices)
@@ -491,15 +494,17 @@ async def get_dashboard(_: CurrentUser = Depends(get_current_user)):
     # merges "shannon" and "Shannon Ingram" into one person) --
     team_workload = _build_team_workload(schedule_items, users, now)
 
-    # -- jobs overdue to close: active/punch_list projects past their estimated
-    # completion date, with the potential revenue still tied up in them --
+    # -- jobs overdue to close: in-progress projects past their estimated
+    # completion date, with the potential revenue still tied up in them.
+    # Blue tape is included with active and punch list; a walkthrough past
+    # its date is exactly a job that hasn't closed yet. --
     overdue_jobs = []
     jobs_total_revenue = 0.0
     jobs_construction_total = 0.0
     jobs_allowance_total = 0.0
     jobs_pm_fee_total = 0.0
     for p in projects:
-        if p.get("status") not in ("active", "punch_list"):
+        if p.get("status") not in OVERDUE_TO_CLOSE_STATUSES:
             continue
         end = _parse_dt(p.get("estimated_completion"))
         if not end or end >= now:

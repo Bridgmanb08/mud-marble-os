@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from ..ai_tools import TOOLS, run_tool
 from ..config import settings
 from ..deps import CurrentUser, get_current_user
+from ..project_statuses import MEETING_PROJECT_STATUSES
 from ..schemas.ai import (
     AskRequest,
     AskResponse,
@@ -99,9 +100,13 @@ Transcript:
 MAX_TRANSCRIPT_CHARS = 150_000
 
 
+_MEETING_STATUS_FILTER = ",".join(MEETING_PROJECT_STATUSES)
+
+
 async def _active_project_names() -> list[str]:
     rows = await db_get(
-        "projects", "?is_archived=eq.false&status=in.(active,estimating,proposed,pre_construction)&select=name&order=name.asc"
+        "projects",
+        f"?is_archived=eq.false&status=in.({_MEETING_STATUS_FILTER})&select=name&order=name.asc",
     )
     return [r["name"].split("|")[0].strip() for r in rows]
 
@@ -229,7 +234,8 @@ def _import_note(meeting_date: Optional[str], attendees: list[str]) -> str:
 @router.post("/import-tasks", response_model=ImportTasksResponse)
 async def import_tasks(body: ImportTasksRequest, current_user: CurrentUser = Depends(get_current_user)):
     projects = await db_get(
-        "projects", "?is_archived=eq.false&status=in.(active,estimating,proposed,pre_construction)&select=id,name"
+        "projects",
+        f"?is_archived=eq.false&status=in.({_MEETING_STATUS_FILTER})&select=id,name",
     )
     notes = _import_note(body.meeting_date, body.attendees)
 
