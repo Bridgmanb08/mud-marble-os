@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from '@dnd-kit/sortable';
@@ -76,6 +76,13 @@ export default function Projects() {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const toast = useToast();
   const sensors = useDndSensors();
+  // Collapse used to call saveLayout from inside the setState updater. React's
+  // dev strict mode runs that updater twice, so the first two saves both tried
+  // to insert the user's layout row and the second one failed. The ref is the
+  // value the click just wrote; the queue waits for the previous save so a
+  // fast second click updates that row instead of inserting another.
+  const collapsedRef = useRef<Record<string, boolean>>({});
+  const layoutQueue = useRef<Promise<void>>(Promise.resolve());
 
   async function load() {
     try {
@@ -93,7 +100,9 @@ export default function Projects() {
       .get<ProjectBoardLayout>('/projects/board-layout')
       .then((layout) => {
         setStatusOrder(layout.status_order);
-        setCollapsed(Object.fromEntries(layout.collapsed_statuses.map((s) => [s, true])));
+        const nextCollapsed = Object.fromEntries(layout.collapsed_statuses.map((s) => [s, true]));
+        collapsedRef.current = nextCollapsed;
+        setCollapsed(nextCollapsed);
       })
       .catch(() => {
         // No saved layout yet (or failed to load) -- canonical order,
@@ -123,20 +132,21 @@ export default function Projects() {
     return orderedStatuses(statusOrder, [...map.keys()]).map((status) => ({ status, items: map.get(status)! }));
   }, [filtered, statusOrder]);
 
-  async function saveLayout(next: { status_order?: string[]; collapsed_statuses?: string[] }) {
-    try {
-      await api.put('/projects/board-layout', next);
-    } catch (e) {
-      toast(e instanceof ApiError ? e.message : 'Failed to save your project board layout', true);
-    }
+  function saveLayout(next: { status_order?: string[]; collapsed_statuses?: string[] }) {
+    layoutQueue.current = layoutQueue.current.catch(() => undefined).then(async () => {
+      try {
+        await api.put('/projects/board-layout', next);
+      } catch (e) {
+        toast(e instanceof ApiError ? e.message : 'Failed to save your project board layout', true);
+      }
+    });
   }
 
   function toggleCollapsed(status: string) {
-    setCollapsed((prev) => {
-      const next = { ...prev, [status]: !prev[status] };
-      saveLayout({ collapsed_statuses: Object.keys(next).filter((s) => next[s]) });
-      return next;
-    });
+    const next = { ...collapsedRef.current, [status]: !collapsedRef.current[status] };
+    collapsedRef.current = next;
+    setCollapsed(next);
+    saveLayout({ collapsed_statuses: Object.keys(next).filter((s) => next[s]) });
   }
 
   function handleSectionDragEnd(event: DragEndEvent) {
