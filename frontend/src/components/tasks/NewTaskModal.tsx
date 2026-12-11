@@ -38,6 +38,8 @@ export function NewTaskModal({ onClose, onSaved, defaultStatus, defaultProjectId
   const [isPunchList, setIsPunchList] = useState(false);
   const [showNewSub, setShowNewSub] = useState(false);
   const [error, setError] = useState('');
+  const [ownerError, setOwnerError] = useState('');
+  const [dueError, setDueError] = useState('');
 
   const subcontractorRisk = useMemo(() => {
     if (!subcontractorId) return null;
@@ -76,6 +78,14 @@ export function NewTaskModal({ onClose, onSaved, defaultStatus, defaultProjectId
     e.preventDefault();
     if (!title.trim()) {
       setError('Title is required.');
+      return;
+    }
+    const missingOwner = assignees.filter((a) => a.trim()).length === 0;
+    const missingDue = !scheduledEnd;
+    setOwnerError(missingOwner ? 'An owner is required.' : '');
+    setDueError(missingDue ? 'A due date is required.' : '');
+    if (missingOwner || missingDue) {
+      setError(missingOwner && missingDue ? 'An owner and a due date are required.' : missingOwner ? 'An owner is required.' : 'A due date is required.');
       return;
     }
     if (scheduledStart && scheduledEnd && scheduledEnd < scheduledStart) {
@@ -126,8 +136,19 @@ export function NewTaskModal({ onClose, onSaved, defaultStatus, defaultProjectId
               <ProjectPicker projects={projects} value={projectId} onSelect={setProjectId} placeholder="— No project —" allowClear />
             </div>
             <div className="fg">
-              <label className="fl">Assigned to</label>
-              <MultiAssigneeInput value={assignees} onChange={setAssignees} directory={directory} listId="assignee-options-new" />
+              <label className="fl">
+                Assigned to <span style={{ color: 'var(--red)' }}>*</span>
+              </label>
+              <MultiAssigneeInput
+                value={assignees}
+                onChange={(next) => {
+                  setAssignees(next);
+                  if (next.some((a) => a.trim())) setOwnerError('');
+                }}
+                directory={directory}
+                listId="assignee-options-new"
+              />
+              {ownerError && <div style={{ fontSize: 11.5, color: 'var(--red)', marginTop: 4 }}>{ownerError}</div>}
             </div>
           </div>
           <div className="fr3">
@@ -205,8 +226,23 @@ export function NewTaskModal({ onClose, onSaved, defaultStatus, defaultProjectId
               <input className="fi" type="date" value={scheduledStart} onClick={openDatePicker} onChange={(e) => setScheduledStart(e.target.value)} />
             </div>
             <div className="fg">
-              <label className="fl">Due</label>
-              <input className="fi" type="date" value={scheduledEnd} onClick={openDatePicker} onChange={(e) => setScheduledEnd(e.target.value)} />
+              <label className="fl">
+                Due <span style={{ color: 'var(--red)' }}>*</span>
+              </label>
+              <input
+                className="fi"
+                type="date"
+                value={scheduledEnd}
+                aria-required
+                aria-invalid={!!dueError || undefined}
+                style={dueError ? { borderColor: 'var(--red)' } : undefined}
+                onClick={openDatePicker}
+                onChange={(e) => {
+                  setScheduledEnd(e.target.value);
+                  if (e.target.value) setDueError('');
+                }}
+              />
+              {dueError && <div style={{ fontSize: 11.5, color: 'var(--red)', marginTop: 4 }}>{dueError}</div>}
             </div>
           </div>
           <div className="fg">

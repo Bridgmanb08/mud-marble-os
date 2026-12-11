@@ -8,6 +8,7 @@ import { useToast } from '../ui/Toast';
 import { fmtD } from '../../lib/format';
 import type { Task, UserDirectoryEntry } from '../../types';
 import { taskAssignees } from '../../lib/taskAssignees';
+import { BULK_REMINDER_REASON, isBulkProtectedReminder } from '../../lib/taskGuardrails';
 
 type SortKey = 'title' | 'status' | 'priority' | 'scheduled_end' | 'assigned_to' | 'manual_position';
 export type TaskGroupBy = 'none' | 'project' | 'assigned_to' | 'status';
@@ -61,16 +62,23 @@ function TaskTableRow({
         <input type="checkbox" checked={selected} onChange={() => onToggleSelect(task.id)} />
       </td>
       <td style={{ color: 'var(--t2)' }}>{displayOrder != null ? displayOrder + 1 : '—'}</td>
-      <td className="sticky-col" style={{ fontWeight: 500 }}>{task.title}</td>
+      <td className="sticky-col" style={{ fontWeight: 500 }}>
+        {task.title}
+        {isBulkProtectedReminder(task) && (
+          <div style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 400 }}>Contract reminder — check off individually</div>
+        )}
+      </td>
       <td>{task.projects?.name?.replace(/\|.*/, '').trim() || '—'}</td>
-      <td>{taskAssignees(task).join(', ') || '—'}</td>
+      <td>
+        {taskAssignees(task).join(', ') || <span style={{ color: 'var(--amber)' }}>Needs owner</span>}
+      </td>
       <td>
         <span className="badge bg-gray">{task.status.replace('_', ' ')}</span>
       </td>
       <td>{task.priority}</td>
       <td style={{ color: task.overdue ? 'var(--red)' : undefined, fontWeight: task.overdue ? 500 : undefined }}>
         {task.overdue ? '⚠ ' : ''}
-        {fmtD(task.scheduled_end)}
+        {task.scheduled_end ? fmtD(task.scheduled_end) : <span style={{ color: 'var(--amber)' }}>Needs due date</span>}
       </td>
     </tr>
   );
@@ -232,16 +240,27 @@ export function TableView({
     if (!bulkStatus || selected.size === 0) return;
     setBulkBusy(true);
     try {
-      const res = await api.patch<{ updated: number; skipped_blocked?: number; skipped_titles?: string[] }>(
-        '/tasks/bulk',
-        { ids: Array.from(selected), status: bulkStatus }
-      );
+      const res = await api.patch<{
+        updated: number;
+        skipped_blocked?: number;
+        skipped_titles?: string[];
+        skipped_reminders?: number;
+        skipped_reminder_titles?: string[];
+        skipped_reminder_reason?: string | null;
+      }>('/tasks/bulk', { ids: Array.from(selected), status: bulkStatus });
+      const notes: string[] = [];
       if (res.skipped_blocked) {
         const names = res.skipped_titles?.join(', ') || '';
-        toast(
-          `Updated ${res.updated} — skipped ${res.skipped_blocked} still blocked by an incomplete dependency${names ? ` (${names})` : ''}`,
-          true
+        notes.push(`skipped ${res.skipped_blocked} still blocked by an incomplete dependency${names ? ` (${names})` : ''}`);
+      }
+      if (res.skipped_reminders) {
+        const names = res.skipped_reminder_titles?.filter(Boolean).join(', ') || '';
+        notes.push(
+          `left ${res.skipped_reminders} contract reminder${res.skipped_reminders === 1 ? '' : 's'} unchecked${names ? ` (${names})` : ''}. ${res.skipped_reminder_reason || BULK_REMINDER_REASON}`
         );
+      }
+      if (notes.length) {
+        toast(`Updated ${res.updated} — ${notes.join(' ')}`, true);
       } else {
         toast(`Updated ${selected.size} task${selected.size === 1 ? '' : 's'}`);
       }
@@ -304,6 +323,12 @@ export function TableView({
             <button type="button" className="btn btn-sm" onClick={applyBulkStatus} disabled={!bulkStatus || bulkBusy}>
               Apply
             </button>
+            {bulkStatus === 'complete' &&
+              tasks.some((t) => selected.has(t.id) && isBulkProtectedReminder(t)) && (
+                <span style={{ fontSize: 12, color: 'var(--amber)', maxWidth: 360 }}>
+                  Contract and scheduled reminders in this selection stay open. Check those off one at a time.
+                </span>
+              )}
             <input
               className="fi"
               style={{ width: 140 }}

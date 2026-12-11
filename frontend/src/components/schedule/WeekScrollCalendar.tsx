@@ -12,6 +12,7 @@ import {
   IconChevronsDown,
 } from '@tabler/icons-react';
 import { api, ApiError } from '../../api/client';
+import { useAuth } from '../../auth/AuthContext';
 import { useToast } from '../ui/Toast';
 import type { CalendarEvent, Project, Task, WeatherOut } from '../../types';
 
@@ -167,6 +168,7 @@ export function WeekScrollCalendar({
   onChanged: () => void;
 }) {
   const toast = useToast();
+  const { user } = useAuth();
   const scrollRef = useRef<HTMLDivElement>(null);
   const pendingPrependHeight = useRef<number | null>(null);
   const dragMoved = useRef(false);
@@ -177,7 +179,7 @@ export function WeekScrollCalendar({
   });
   const [windowStart, setWindowStart] = useState<Date>(defaultWindowStart);
   const [drag, setDrag] = useState<DragState | null>(null);
-  const [quickAdd, setQuickAdd] = useState<{ startKey: string; endKey: string; title: string; projectId: string } | null>(null);
+  const [quickAdd, setQuickAdd] = useState<{ startKey: string; endKey: string; title: string; projectId: string; assignee: string } | null>(null);
   const [weather, setWeather] = useState<WeatherOut | null>(null);
 
   useEffect(() => {
@@ -295,11 +297,11 @@ export function WeekScrollCalendar({
       if (finished.mode === 'create') {
         const defaultProjectId = projectId || (projects?.length === 1 ? projects[0].id : '');
         if (!dragMoved.current) {
-          setQuickAdd({ startKey: finished.anchorKey, endKey: finished.anchorKey, title: '', projectId: defaultProjectId });
+          setQuickAdd({ startKey: finished.anchorKey, endKey: finished.anchorKey, title: '', projectId: defaultProjectId, assignee: user?.name || '' });
         } else {
           const lo = finished.anchorKey <= finished.currentKey ? finished.anchorKey : finished.currentKey;
           const hi = finished.anchorKey <= finished.currentKey ? finished.currentKey : finished.anchorKey;
-          setQuickAdd({ startKey: lo, endKey: hi, title: '', projectId: defaultProjectId });
+          setQuickAdd({ startKey: lo, endKey: hi, title: '', projectId: defaultProjectId, assignee: user?.name || '' });
         }
         return;
       }
@@ -356,10 +358,16 @@ export function WeekScrollCalendar({
       setQuickAdd(null);
       return;
     }
+    if (!quickAdd.assignee.trim()) {
+      toast('An owner is required.', true);
+      return;
+    }
     try {
       await api.post('/tasks', {
         project_id: projectId || quickAdd.projectId || null,
         title,
+        assignees: [quickAdd.assignee.trim()],
+        assigned_to: quickAdd.assignee.trim(),
         scheduled_start: quickAdd.startKey,
         scheduled_end: quickAdd.endKey,
       });
@@ -606,6 +614,13 @@ export function WeekScrollCalendar({
                 }
               }}
             />
+            <input
+              className="fi"
+              style={{ marginTop: 8 }}
+              placeholder="Owner…"
+              value={quickAdd.assignee}
+              onChange={(e) => setQuickAdd({ ...quickAdd, assignee: e.target.value })}
+            />
             {!projectId && projects && (
               <select
                 className="fi"
@@ -625,7 +640,7 @@ export function WeekScrollCalendar({
               <button type="button" className="btn" onClick={() => setQuickAdd(null)}>
                 Cancel
               </button>
-              <button type="button" className="btn btn-p" onClick={submitQuickAdd} disabled={!quickAdd.title.trim()}>
+              <button type="button" className="btn btn-p" onClick={submitQuickAdd} disabled={!quickAdd.title.trim() || !quickAdd.assignee.trim()}>
                 Create
               </button>
             </div>

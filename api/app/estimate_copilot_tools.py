@@ -147,6 +147,8 @@ async def _tool_add_line_item(estimate_id: str, **kwargs) -> dict:
     from .routers.estimates import create_line_item
     from .schemas.estimates import LineItemCreate
 
+    from fastapi import HTTPException
+
     try:
         body = LineItemCreate(**kwargs)
     except ValidationError as e:
@@ -155,7 +157,10 @@ async def _tool_add_line_item(estimate_id: str, **kwargs) -> dict:
     # built from db_get/db_post rows, not constructed as a LineItemOut
     # instance in its own body) -- response_model coercion only happens at
     # the HTTP layer, which this direct call bypasses.
-    created = await create_line_item(estimate_id, body, None)
+    try:
+        created = await create_line_item(estimate_id, body, None)
+    except HTTPException as e:
+        return {"error": e.detail if isinstance(e.detail, str) else "A cost code is required on every line item."}
     return {"added": True, "item": created}
 
 
@@ -592,12 +597,12 @@ ESTIMATE_TOOLS: list[dict] = [
                 },
                 "cost_code_id": {
                     "type": "string",
-                    "description": "Exact id from the cost code catalog in your system prompt, only if you're confident it matches -- leave unset rather than guessing.",
+                    "description": "Required. Exact id from the cost code catalog in your system prompt. Pick the closest real code and say so if you aren't sure — do not omit it.",
                 },
                 "estimated_days": {"type": "number"},
                 "notes_external": {"type": "string", "description": "Client-facing description shown on the proposal"},
             },
-            "required": ["title"],
+            "required": ["title", "cost_code_id"],
         },
     },
     {
@@ -667,11 +672,11 @@ ESTIMATE_TOOLS: list[dict] = [
                             "cost_type": {"type": "string"},
                             "markup_type": {"type": "string"},
                             "markup_value": {"type": "number"},
-                            "cost_code_id": {"type": "string"},
+                            "cost_code_id": {"type": "string", "description": "Required. Exact id from the cost code catalog."},
                             "estimated_days": {"type": "number"},
                             "notes_external": {"type": "string"},
                         },
-                        "required": ["title"],
+                        "required": ["title", "cost_code_id"],
                     },
                 }
             },

@@ -4,6 +4,8 @@ import { api, ApiError } from '../../api/client';
 import { useToast } from '../ui/Toast';
 import { FathomDuplicateWarning } from '../fathom/FathomDuplicateWarning';
 import type { ExtractedTask, ParseTranscriptResponse } from '../../types';
+import { localDateInputValue } from '../../lib/taskGuardrails';
+import { openDatePicker } from '../../lib/datePicker';
 
 export function FathomImportCard() {
   const [transcript, setTranscript] = useState('');
@@ -12,6 +14,7 @@ export function FathomImportCard() {
   const [extracting, setExtracting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
+  const [dueDate, setDueDate] = useState(localDateInputValue);
   const toast = useToast();
 
   async function handleExtract() {
@@ -40,10 +43,15 @@ export function FathomImportCard() {
       toast('No tasks selected', true);
       return;
     }
+    if (!dueDate) {
+      toast('A due date is required.', true);
+      return;
+    }
     setImporting(true);
     try {
       const res = await api.post<{ imported: number }>('/ai/import-tasks', {
         tasks,
+        due_date: dueDate,
         meeting_date: result.meeting_date,
         attendees: result.attendees,
         meeting_title: result.meeting_title,
@@ -133,14 +141,20 @@ export function FathomImportCard() {
             </label>
           ))}
           {result.tasks.length > 0 && (
+            <>
+            <div className="fg" style={{ marginTop: 10 }}>
+              <label className="fl">Due date for these tasks <span style={{ color: 'var(--red)' }}>*</span></label>
+              <input className="fi" type="date" value={dueDate} onClick={openDatePicker} onChange={(e) => setDueDate(e.target.value)} />
+            </div>
             <button
               className="btn btn-p"
               style={{ width: '100%', justifyContent: 'center', marginTop: 10 }}
               onClick={handleImport}
-              disabled={importing}
+              disabled={importing || !dueDate}
             >
               {importing ? 'Importing…' : 'Import checked tasks'}
             </button>
+            </>
           )}
         </div>
       )}

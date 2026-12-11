@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { IconAlertTriangle, IconPlus } from '@tabler/icons-react';
 import { api, ApiError } from '../../api/client';
+import { useAuth } from '../../auth/AuthContext';
 import { useToast } from '../ui/Toast';
 import { openDatePicker } from '../../lib/datePicker';
 import { holdScroll } from '../../lib/holdScroll';
@@ -53,9 +54,11 @@ export function PhaseTracker({
   onDateSynced?: () => void;
 }) {
   const toast = useToast();
+  const { user } = useAuth();
   const [progress, setProgress] = useState<ProjectPhaseProgress | null>(null);
   const [quickAddPhase, setQuickAddPhase] = useState<string | null>(null);
   const [qaTitle, setQaTitle] = useState('');
+  const [qaAssignee, setQaAssignee] = useState('');
   const [qaStart, setQaStart] = useState('');
   const [qaEnd, setQaEnd] = useState('');
   const [qaSaving, setQaSaving] = useState(false);
@@ -139,12 +142,17 @@ export function PhaseTracker({
     setInsertAfter(null);
     setQuickAddPhase(phase);
     setQaTitle(`${labelFor(phase)} work`);
+    setQaAssignee(user?.name || '');
     setQaStart('');
     setQaEnd('');
   }
 
   async function submitQuickAdd() {
     if (!quickAddPhase || !qaTitle.trim()) return;
+    if (!qaAssignee.trim() || !qaEnd) {
+      toast(!qaAssignee.trim() && !qaEnd ? 'An owner and a due date are required.' : !qaAssignee.trim() ? 'An owner is required.' : 'A due date is required.', true);
+      return;
+    }
     setQaSaving(true);
     try {
       await api.post('/tasks', {
@@ -152,8 +160,10 @@ export function PhaseTracker({
         title: qaTitle.trim(),
         construction_phase: quickAddPhase,
         status: 'upcoming',
+        assignees: [qaAssignee.trim()],
+        assigned_to: qaAssignee.trim(),
         scheduled_start: qaStart || null,
-        scheduled_end: qaEnd || null,
+        scheduled_end: qaEnd,
       });
       toast('Added to the schedule');
       setQuickAddPhase(null);
@@ -279,18 +289,22 @@ export function PhaseTracker({
                     <input className="fi" value={qaTitle} onChange={(e) => setQaTitle(e.target.value)} />
                   </div>
                   <div className="fg">
+                    <label className="fl">Owner</label>
+                    <input className="fi" value={qaAssignee} onChange={(e) => setQaAssignee(e.target.value)} />
+                  </div>
+                  <div className="fg">
                     <label className="fl">Start</label>
                     <input className="fi" type="date" value={qaStart} onClick={openDatePicker} onChange={(e) => setQaStart(e.target.value)} />
                   </div>
                   <div className="fg">
-                    <label className="fl">End</label>
+                    <label className="fl">Due</label>
                     <input className="fi" type="date" value={qaEnd} onClick={openDatePicker} onChange={(e) => setQaEnd(e.target.value)} />
                   </div>
                   <div className="ma">
                     <button type="button" className="btn btn-sm" onClick={() => setQuickAddPhase(null)}>
                       Cancel
                     </button>
-                    <button type="button" className="btn btn-p btn-sm" onClick={submitQuickAdd} disabled={qaSaving || !qaTitle.trim()}>
+                    <button type="button" className="btn btn-p btn-sm" onClick={submitQuickAdd} disabled={qaSaving || !qaTitle.trim() || !qaAssignee.trim() || !qaEnd}>
                       {qaSaving ? 'Adding…' : 'Add to schedule'}
                     </button>
                   </div>

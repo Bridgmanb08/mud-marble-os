@@ -198,6 +198,7 @@ async def create_work_order(
                 project_id=None,
                 title=f"[{address}] {body.title.strip()}",
                 assigned_to=body.assigned_to,
+                scheduled_end=body.due_date,
                 priority=body.priority,
                 notes=f"Rental work order for {address}." + (f"\n\n{body.description}" if body.description else ""),
             ),

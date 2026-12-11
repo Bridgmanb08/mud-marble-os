@@ -4,6 +4,8 @@ import { api, ApiError } from '../../api/client';
 import { useToast } from '../ui/Toast';
 import { FathomDuplicateWarning } from '../fathom/FathomDuplicateWarning';
 import type { ExtractedTask, ParseTranscriptResponse } from '../../types';
+import { localDateInputValue } from '../../lib/taskGuardrails';
+import { openDatePicker } from '../../lib/datePicker';
 
 function importedAtLabel(): string {
   return new Date().toLocaleString('en-US', {
@@ -33,6 +35,7 @@ export function FathomImportWidget({
   const [extracting, setExtracting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
+  const [dueDate, setDueDate] = useState(localDateInputValue);
   const toast = useToast();
 
   async function handleExtract() {
@@ -64,12 +67,17 @@ export function FathomImportWidget({
       toast('Nothing to import', true);
       return;
     }
+    if (tasksToImport.length && !dueDate) {
+      toast('A due date is required.', true);
+      return;
+    }
     setImporting(true);
     try {
       let importedCount = 0;
       if (tasksToImport.length) {
         const res = await api.post<{ imported: number }>('/ai/import-tasks', {
           tasks: tasksToImport,
+          due_date: dueDate,
           meeting_date: result.meeting_date,
           attendees: result.attendees,
           default_project_id: projectId,
@@ -194,13 +202,19 @@ export function FathomImportWidget({
                   </span>
                 </label>
               ))}
+              {result.tasks.length > 0 && (
+                <div className="fg" style={{ marginTop: 10 }}>
+                  <label className="fl">Due date for these tasks <span style={{ color: 'var(--red)' }}>*</span></label>
+                  <input className="fi" type="date" value={dueDate} onClick={openDatePicker} onChange={(e) => setDueDate(e.target.value)} />
+                </div>
+              )}
               {(result.tasks.length > 0 || result.summary) && (
                 <button
                   type="button"
                   className="btn btn-p"
                   style={{ width: '100%', justifyContent: 'center', marginTop: 10 }}
                   onClick={handleImport}
-                  disabled={importing}
+                  disabled={importing || (result.tasks.some((_, i) => checked[i]) && !dueDate)}
                 >
                   {importing ? 'Importing…' : 'Import to this job'}
                 </button>

@@ -3,6 +3,8 @@ import { IconBellRinging, IconPlus, IconX } from '@tabler/icons-react';
 import { api } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { useToast } from '../ui/Toast';
+import { localDateInputValue } from '../../lib/taskGuardrails';
+import { openDatePicker } from '../../lib/datePicker';
 
 /**
  * Floating quick-capture button, mounted once in AppLayout (not per-page) so
@@ -21,6 +23,7 @@ export function QuickTaskWidget() {
   const [enabled, setEnabled] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [message, setMessage] = useState('');
+  const [dueDate, setDueDate] = useState(localDateInputValue);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -46,6 +49,10 @@ export function QuickTaskWidget() {
   async function addTask(e: FormEvent) {
     e.preventDefault();
     if (!message.trim() || saving || !user) return;
+    if (!dueDate) {
+      toast('A due date is required.', true);
+      return;
+    }
     setSaving(true);
     try {
       await api.post('/tasks', {
@@ -53,6 +60,7 @@ export function QuickTaskWidget() {
         status: 'upcoming',
         assigned_to: user.name,
         assignees: [user.name],
+        scheduled_end: dueDate,
       });
       toast('Task added to the top of the list');
       setMessage('');
@@ -77,11 +85,12 @@ export function QuickTaskWidget() {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
           />
+          <input className="fi" type="date" aria-label="Due date" value={dueDate} onClick={openDatePicker} onChange={(e) => setDueDate(e.target.value)} />
           <div className="qr-add-actions">
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowAdd(false)}>
               <IconX size={13} />
             </button>
-            <button type="submit" className="btn btn-p btn-sm" disabled={!message.trim() || saving}>
+            <button type="submit" className="btn btn-p btn-sm" disabled={!message.trim() || !dueDate || saving}>
               Add
             </button>
           </div>

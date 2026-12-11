@@ -240,6 +240,8 @@ async def create_task(
             }
         project_id = ids[0]
 
+    from fastapi import HTTPException
+
     body = TaskCreate(
         title=title,
         project_id=project_id,
@@ -251,7 +253,10 @@ async def create_task(
         notes=notes,
         is_milestone=is_milestone,
     )
-    created = await _create_task(body, current_user)
+    try:
+        created = await _create_task(body, current_user)
+    except HTTPException as e:
+        return {"error": e.detail if isinstance(e.detail, str) else "An owner and a due date are required."}
     return {"created": True, "task": created.model_dump()}
 
 
@@ -426,20 +431,21 @@ TOOLS: list[dict] = [
         "name": "create_task",
         "description": "Create a new task on the Task Board. This is ALSO how you create a calendar/schedule event -- "
         "the Schedule page is just tasks with scheduled_start/scheduled_end set, there is no separate calendar "
-        "entity. Use search_projects first if you're not certain of the exact project name.",
+        "entity. An owner (assigned_to) and a due date (scheduled_end) are both required. "
+        "Use search_projects first if you're not certain of the exact project name.",
         "input_schema": {
             "type": "object",
             "properties": {
                 "title": {"type": "string", "description": "Short task title, e.g. 'Siding work' or 'Follow up with Carlos on permit'"},
                 "project_name": {"type": "string", "description": "Substring of the project name to attach this to, if any"},
-                "assigned_to": {"type": "string", "description": "Name of the person responsible, e.g. Shannon, Otto, Brent"},
+                "assigned_to": {"type": "string", "description": "Required. Name of the person responsible, e.g. Shannon, Otto, Brent"},
                 "scheduled_start": {"type": "string", "description": "ISO date (YYYY-MM-DD) this starts on"},
-                "scheduled_end": {"type": "string", "description": "ISO date (YYYY-MM-DD) this is due/ends on"},
+                "scheduled_end": {"type": "string", "description": "Required. ISO date (YYYY-MM-DD) this is due"},
                 "priority": {"type": "string", "description": "low, normal, high, or urgent (default normal)"},
                 "notes": {"type": "string", "description": "Any additional detail"},
                 "is_milestone": {"type": "boolean", "description": "Mark as a milestone on the schedule"},
             },
-            "required": ["title"],
+            "required": ["title", "assigned_to", "scheduled_end"],
         },
     },
     {

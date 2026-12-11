@@ -7,6 +7,7 @@ below what's already been invoiced" guard behave identically. Each router
 only adds what's parent-specific -- recalculating its own totals afterward."""
 from fastapi import HTTPException
 
+from .cost_code_guard import assert_active_cost_code, enforce_line_item_cost_code
 from .schemas.estimates import LineItemCreate, LineItemUpdate
 from .supabase_client import db_delete, db_get, db_patch, db_post
 
@@ -87,6 +88,7 @@ async def list_items(parent_column: str, parent_id: str) -> list[dict]:
 
 
 async def create_item(parent_column: str, parent_id: str, body: LineItemCreate) -> dict:
+    await assert_active_cost_code(body.cost_code_id)
     data = _resolve_unit_cost({**body.model_dump(exclude_none=True)})
     builder_cost, owner_price = compute_costs(body.quantity, data["unit_cost"], body.markup_type, body.markup_value)
     data = {
@@ -112,9 +114,13 @@ async def update_item(item_id: str, body: LineItemUpdate) -> dict:
         raise HTTPException(status_code=404, detail="Line item not found")
     existing = existing_rows[0]
     # exclude_unset (not exclude_none) -- a caller may need to explicitly
-    # clear a field (e.g. removing a cost_code_id or notes_external), and
-    # that null has to reach the database instead of being silently dropped.
+    # clear a nullable field (notes, unit, a bucket name). cost_code_id is
+    # not one of those: a content save has to leave an active cost code.
+    # Reorder and bucket-rename patches don't include it, so a legacy row
+    # that still has none keeps loading until someone actually edits it.
     updates = body.model_dump(exclude_unset=True)
+    merged_code = updates["cost_code_id"] if "cost_code_id" in updates else existing.get("cost_code_id")
+    await enforce_line_item_cost_code(set(body.model_fields_set), merged_code)
     merged = _resolve_unit_cost({**existing, **updates})
     if merged["unit_cost"] != existing.get("unit_cost"):
         updates["unit_cost"] = merged["unit_cost"]

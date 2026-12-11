@@ -30,6 +30,13 @@ from ..schemas.tasks import (
     TaskUpdate,
 )
 from ..supabase_client import db_delete, db_delete_query, db_get, db_patch, db_patch_query, db_post
+from ..task_guard import (
+    BULK_REMINDER_REASON,
+    create_requirements_error,
+    is_bulk_protected_reminder,
+    today_utc,
+    update_requirements_error,
+)
 from ..team_roster import normalize_assignee_name
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
@@ -157,10 +164,16 @@ async def list_tasks(
 async def create_task(body: TaskCreate, current_user: CurrentUser = Depends(get_current_user)):
     data = body.model_dump(exclude_none=True)
     if data.get("assignees"):
-        data["assignees"] = [normalize_assignee_name(a) for a in data["assignees"]]
-        data["assigned_to"] = data["assignees"][0]
+        data["assignees"] = [normalize_assignee_name(a) for a in data["assignees"] if a and str(a).strip()]
+        if data["assignees"]:
+            data["assigned_to"] = data["assignees"][0]
+        else:
+            data.pop("assignees", None)
     elif data.get("assigned_to"):
         data["assigned_to"] = normalize_assignee_name(data["assigned_to"])
+    requirement = create_requirements_error(data.get("assignees"), data.get("assigned_to"), body.scheduled_end)
+    if requirement:
+        raise HTTPException(status_code=400, detail=requirement)
     # A freshly-created task should land at the top of its column, not the
     # bottom -- it's the thing that just came up, so it should be visible
     # without scrolling. Lower position sorts first (list_tasks orders
@@ -286,12 +299,24 @@ async def bulk_update_tasks(body: BulkUpdateRequest, current_user: CurrentUser =
     # of "complete" -- a bulk selection can mix already-complete tasks with
     # incomplete ones, and re-stamping the already-complete ones would silently
     # reset when they "completed" for reporting purposes.
-    current = await db_get("schedule_items", f"?id=in.({id_filter})&select=id,status,title")
+    current = await db_get(
+        "schedule_items", f"?id=in.({id_filter})&select=id,status,title,notes,scheduled_end"
+    )
     current_status = {r["id"]: r["status"] for r in current}
     current_title = {r["id"]: r["title"] for r in current}
     now_iso = datetime.now(timezone.utc).isoformat()
     if body.status == "complete":
-        candidates = [tid for tid in body.ids if current_status.get(tid) != "complete"]
+        today = today_utc()
+        reminder_rows = [
+            r
+            for r in current
+            if r["id"] in set(body.ids)
+            and is_bulk_protected_reminder(r.get("title"), r.get("notes"), r.get("scheduled_end"), today)
+        ]
+        reminder_ids = {r["id"] for r in reminder_rows}
+        candidates = [
+            tid for tid in body.ids if current_status.get(tid) != "complete" and tid not in reminder_ids
+        ]
 
         # Same incomplete-dependency block update_task enforces on a single
         # task -- bulk had no such check at all, silently completing a task
@@ -310,7 +335,11 @@ async def bulk_update_tasks(body: BulkUpdateRequest, current_user: CurrentUser =
                         blocked[d["task_id"]] = current_title.get(d["task_id"], "")
 
         to_stamp = [tid for tid in candidates if tid not in blocked]
-        already_complete = [tid for tid in body.ids if tid not in candidates and tid not in blocked]
+        already_complete = [
+            tid
+            for tid in body.ids
+            if current_status.get(tid) == "complete" and tid not in blocked and tid not in reminder_ids
+        ]
         if to_stamp:
             await db_patch_query("schedule_items", f"?id=in.({','.join(to_stamp)})", {**updates, "completed_at": now_iso})
         if already_complete:
@@ -320,6 +349,9 @@ async def bulk_update_tasks(body: BulkUpdateRequest, current_user: CurrentUser =
             "updated": len(to_stamp) + len(already_complete),
             "skipped_blocked": len(blocked),
             "skipped_titles": list(blocked.values())[:5],
+            "skipped_reminders": len(reminder_ids),
+            "skipped_reminder_titles": [r.get("title") or "" for r in reminder_rows][:5],
+            "skipped_reminder_reason": BULK_REMINDER_REASON if reminder_ids else None,
         }
     else:
         to_clear = [tid for tid in body.ids if current_status.get(tid) == "complete"]
@@ -580,12 +612,17 @@ async def update_task(task_id: str, body: TaskUpdate, current_user: CurrentUser 
     if "assignees" in updates:
         # Now that an explicit null is no longer dropped (see above), a
         # caller clearing every assignee could send `assignees: null`
-        # instead of `[]` -- guard against iterating None the same way the
-        # empty-list case already falls through to "unassigned".
-        updates["assignees"] = [normalize_assignee_name(a) for a in (updates["assignees"] or [])]
+        # instead of `[]` -- guard against iterating None. An empty result
+        # is rejected below: a save has to leave an owner on the task.
+        updates["assignees"] = [
+            normalize_assignee_name(a) for a in (updates["assignees"] or []) if a and str(a).strip()
+        ]
         updates["assigned_to"] = updates["assignees"][0] if updates["assignees"] else None
     elif "assigned_to" in updates:
         updates["assigned_to"] = normalize_assignee_name(updates["assigned_to"])
+    requirement = update_requirements_error(updates)
+    if requirement:
+        raise HTTPException(status_code=400, detail=requirement)
     if target_status == "complete" and current[0]["status"] != "complete":
         updates["completed_at"] = datetime.now(timezone.utc).isoformat()
     elif target_status != "complete" and current[0]["status"] == "complete":

@@ -88,10 +88,14 @@ async def apply_draft(
         notes = " -- ".join(
             part for part in (f"{AI_NOTE_PREFIX} ({item.basis}){f' [{item.source}]' if item.source else ''}", item.internal_notes) if part
         )
+        cost_code_id = item.cost_code_id if item.cost_code_id in valid_codes else None
+        if not cost_code_id:
+            errors.append(f"'{title}' needs a cost code and was not added.")
+            continue
         rows.append(
             {
                 "estimate_id": estimate_id,
-                "cost_code_id": item.cost_code_id if item.cost_code_id in valid_codes else None,
+                "cost_code_id": cost_code_id,
                 "group_name": (item.group_name or "").strip() or None,
                 "bucket": "allowance" if item.is_allowance else "construction",
                 "title": title,

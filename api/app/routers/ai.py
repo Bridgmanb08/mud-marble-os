@@ -22,6 +22,7 @@ from ..schemas.ai import (
     ToolCallLog,
 )
 from ..supabase_client import db_get, db_post
+from ..task_guard import DUE_INVALID, DUE_REQUIRED, due_date_value
 from ..team_roster import normalize_assignee_name
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -241,6 +242,12 @@ async def import_tasks(body: ImportTasksRequest, current_user: CurrentUser = Dep
     # surfaced this as a dismissible warning at parse time); this is purely
     # about deciding whether the *original* importer gets told a duplicate
     # just landed.
+    due = due_date_value(body.due_date)
+    if body.due_date and str(body.due_date).strip() and not due:
+        raise HTTPException(status_code=400, detail=DUE_INVALID)
+    if not due:
+        raise HTTPException(status_code=400, detail=DUE_REQUIRED)
+
     duplicate = await _find_duplicate_import(body.transcript_hash) if body.transcript_hash else None
 
     # Imported tasks should land at the top of "To Do" (same reasoning as a
@@ -276,6 +283,8 @@ async def import_tasks(body: ImportTasksRequest, current_user: CurrentUser = Dep
                 "project_id": matched["id"] if matched else None,
                 "title": task.title,
                 "assigned_to": normalize_assignee_name(task.assigned_to) or "Shannon Ingram",
+                "assignees": [normalize_assignee_name(task.assigned_to) or "Shannon Ingram"],
+                "scheduled_end": due,
                 "status": "upcoming",
                 "notes": notes,
                 "position": next_position,

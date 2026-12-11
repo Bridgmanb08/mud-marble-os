@@ -70,7 +70,7 @@ export function EstimateImportSection({
       // has to actively opt into overwriting a record with the imported values --
       // UNLESS every differing field is blank on the existing record, in which
       // case "update" only fills in what was missing, never overwrites real data.
-      setActions(result.rows.map(resolveImportAction));
+      setActions(result.rows.map((row) => (row.matched_cost_code_id ? resolveImportAction(row) : 'skip')));
       if (result.dropped_count > 0) {
         toast(`${result.dropped_count} row(s) couldn't be read clearly and were skipped`, true);
       }
@@ -101,7 +101,7 @@ export function EstimateImportSection({
       for (let i = 0; i < preview.rows.length; i++) {
         const row: EstimateSheetRow = preview.rows[i];
         const action = actions[i];
-        if (action === 'skip') continue;
+        if (action === 'skip' || !row.matched_cost_code_id) continue;
         const body = {
           cost_code_id: row.matched_cost_code_id,
           bucket: row.bucket,
@@ -217,15 +217,21 @@ export function EstimateImportSection({
                     />
                     Keep existing
                   </label>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
-                    <input
-                      type="radio"
-                      name={`estimate-action-${i}`}
-                      checked={actions[i] === 'update'}
-                      onChange={() => setActions((prev) => prev.map((a, idx) => (idx === i ? 'update' : a)))}
-                    />
-                    Update with imported values
-                  </label>
+                  {!row.matched_cost_code_id ? (
+                    <div style={{ color: 'var(--red)', fontSize: 11.5, marginTop: 4 }}>
+                      A cost code is required. This row can't be imported until the sheet matches an active cost code.
+                    </div>
+                  ) : (
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
+                      <input
+                        type="radio"
+                        name={`estimate-action-${i}`}
+                        checked={actions[i] === 'update'}
+                        onChange={() => setActions((prev) => prev.map((a, idx) => (idx === i ? 'update' : a)))}
+                      />
+                      Update with imported values
+                    </label>
+                  )}
                 </div>
               ) : (
                 <label
@@ -237,14 +243,14 @@ export function EstimateImportSection({
                     padding: '6px 10px',
                     borderBottom: '1px solid var(--border)',
                     fontSize: 12.5,
-                    opacity: row.already_present ? 0.5 : 1,
-                    cursor: row.already_present ? 'default' : 'pointer',
+                    opacity: row.already_present || !row.matched_cost_code_id ? 0.5 : 1,
+                    cursor: row.already_present || !row.matched_cost_code_id ? 'default' : 'pointer',
                   }}
                 >
                   <input
                     type="checkbox"
                     checked={actions[i] === 'add'}
-                    disabled={row.already_present}
+                    disabled={row.already_present || !row.matched_cost_code_id}
                     onChange={(e) =>
                       setActions((prev) => prev.map((a, idx) => (idx === i ? (e.target.checked ? 'add' : 'skip') : a)))
                     }
@@ -252,8 +258,10 @@ export function EstimateImportSection({
                   <span style={{ flex: 1 }}>{row.title}</span>
                   <span style={{ color: 'var(--t2)' }}>{row.quantity}{row.unit ? ` ${row.unit}` : ''} × ${row.unit_cost.toLocaleString()}{row.unit_cost_labor != null || row.unit_cost_material != null ? ` (labor $${(row.unit_cost_labor ?? 0).toLocaleString()} + material $${(row.unit_cost_material ?? 0).toLocaleString()})` : ''}</span>
                   {row.already_present && <span style={{ color: 'var(--t3)' }}>already imported</span>}
-                  {row.cost_code && !row.matched_cost_code_id && (
-                    <span style={{ color: 'var(--amber)' }}>code "{row.cost_code}" not matched</span>
+                  {!row.matched_cost_code_id && (
+                    <span style={{ color: 'var(--red)' }}>
+                      {row.cost_code ? `code "${row.cost_code}" not matched — cost code required` : 'cost code required'}
+                    </span>
                   )}
                 </label>
               )

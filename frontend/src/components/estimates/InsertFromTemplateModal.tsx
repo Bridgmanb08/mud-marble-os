@@ -72,7 +72,7 @@ export function InsertFromTemplateModal({
       .get<ImportableItem[]>(path)
       .then((rows) => {
         setItems(rows);
-        setChecked(Object.fromEntries(rows.map((r) => [r.id, true])));
+        setChecked(Object.fromEntries(rows.map((r) => [r.id, !!r.cost_code_id])));
       })
       .catch(() => setItems([]))
       .finally(() => setLoadingItems(false));
@@ -161,15 +161,18 @@ export function InsertFromTemplateModal({
             >
               <input
                 type="checkbox"
-                checked={checked[item.id] ?? true}
+                checked={!!item.cost_code_id && (checked[item.id] ?? false)}
+                disabled={!item.cost_code_id}
                 onChange={(e) => setChecked((prev) => ({ ...prev, [item.id]: e.target.checked }))}
               />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 500 }}>{item.title}</div>
-                {item.cost_codes && (
+                {item.cost_codes ? (
                   <div style={{ fontSize: 11, color: 'var(--t2)' }}>
                     {item.cost_codes.code} - {item.cost_codes.name}
                   </div>
+                ) : (
+                  <div style={{ fontSize: 11, color: 'var(--amber)' }}>Needs a cost code before it can be inserted</div>
                 )}
               </div>
               <div style={{ fontSize: 12, color: 'var(--t2)' }}>{fmt(item.owner_price)}</div>

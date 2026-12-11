@@ -30,11 +30,15 @@ export function CostCodeSelect({
   value,
   onSelect,
   placeholder = 'Start typing, e.g. electrical…',
+  required = false,
+  invalid = false,
 }: {
   costCodes: CostCode[];
   value: string;
   onSelect: (costCode: CostCode | null) => void;
   placeholder?: string;
+  required?: boolean;
+  invalid?: boolean;
 }) {
   const selected = useMemo(() => costCodes.find((c) => c.id === value) || null, [costCodes, value]);
   const [query, setQuery] = useState(selected ? `${selected.code} - ${selected.name}` : '');
@@ -77,6 +81,9 @@ export function CostCodeSelect({
         className="fi"
         value={query}
         placeholder={placeholder}
+        aria-required={required || undefined}
+        aria-invalid={invalid || undefined}
+        style={invalid ? { borderColor: 'var(--red)' } : undefined}
         onFocus={() => setOpen(true)}
         onChange={(e) => {
           setQuery(e.target.value);
@@ -101,7 +108,7 @@ export function CostCodeSelect({
       />
       {open && (
         <div className="css-dropdown" role="listbox">
-          {selected && (
+          {selected && !required && (
             <button type="button" className="css-option css-clear" onMouseDown={(e) => e.preventDefault()} onClick={() => choose(null)}>
               — None —
             </button>

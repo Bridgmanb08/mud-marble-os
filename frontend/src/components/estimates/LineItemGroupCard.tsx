@@ -78,10 +78,12 @@ function SortableLineItemRow<T extends LineItemLike>({
       </td>
       <td className="sticky-col">
         <div style={{ fontWeight: 500 }}>{item.title}</div>
-        {item.cost_codes && (
+        {item.cost_codes ? (
           <div style={{ fontSize: 11, color: 'var(--t2)' }}>
             {item.cost_codes.code} - {item.cost_codes.name}
           </div>
+        ) : (
+          <div style={{ fontSize: 11, color: 'var(--amber)' }}>No cost code — required before the next save</div>
         )}
       </td>
       <td style={{ fontSize: 12, color: 'var(--t2)', maxWidth: 320 }}>{item.notes_external || '—'}</td>

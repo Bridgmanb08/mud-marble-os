@@ -24,6 +24,7 @@ import { useDndSensors } from '../../hooks/useDndSensors';
 import { ProjectPicker } from './ProjectPicker';
 import type { Task, TaskSubtask, Project, UserDirectoryEntry } from '../../types';
 import { taskAssignees } from '../../lib/taskAssignees';
+import { isBulkProtectedReminder } from '../../lib/taskGuardrails';
 
 // `short` is the mobile tab label -- the full `label` is too long to fit a
 // row of five tab pills on a phone (esp. urgent_today), so each column
@@ -287,7 +288,7 @@ function TaskCard({
       ) : (
         <ProjectPicker projects={projects} onSelect={handleProjectChange} compact />
       )}
-      {assignees.length > 0 && (
+      {assignees.length > 0 ? (
         <div className="task-meta" style={{ marginTop: 3, display: 'flex', gap: 4, flexWrap: 'wrap' }}>
           {assignees.map((name) => (
             <span key={name} style={{ background: 'var(--bbg)', color: 'var(--btx)', padding: '1px 6px', borderRadius: 10, fontSize: 10 }}>
@@ -295,6 +296,12 @@ function TaskCard({
             </span>
           ))}
         </div>
+      ) : (
+        <div className="task-meta" style={{ marginTop: 3, color: 'var(--amber)' }}>Needs owner</div>
+      )}
+      {!task.scheduled_end && <div className="task-meta" style={{ marginTop: 3, color: 'var(--amber)' }}>Needs due date</div>}
+      {isBulkProtectedReminder(task) && (
+        <div className="task-meta" style={{ marginTop: 3, color: 'var(--amber)' }}>Contract reminder — check off on this card, not in bulk</div>
       )}
       {task.clarify_from ? (
         <div
