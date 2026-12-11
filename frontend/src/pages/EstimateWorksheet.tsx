@@ -770,8 +770,13 @@ export default function EstimateWorksheet() {
             load();
           }}
           onInsert={async (items) => {
+            const ready = items.filter((item) => item.cost_code_id);
+            if (ready.length < items.length) {
+              toast(`${items.length - ready.length} line${items.length - ready.length === 1 ? '' : 's'} skipped — a cost code is required`, true);
+            }
+            if (!ready.length) return;
             await Promise.all(
-              items.map((item) =>
+              ready.map((item) =>
                 api.post(`/estimates/${id}/items`, {
                   cost_code_id: item.cost_code_id,
                   group_name: item.group_name,
@@ -790,7 +795,7 @@ export default function EstimateWorksheet() {
                 })
               )
             );
-            toast(`Inserted ${items.length} line item${items.length !== 1 ? 's' : ''}`);
+            toast(`Inserted ${ready.length} line item${ready.length !== 1 ? 's' : ''}`);
             load();
           }}
         />

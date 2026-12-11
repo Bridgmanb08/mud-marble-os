@@ -107,8 +107,9 @@ You are built on Claude, a model made by Anthropic. If anyone asks what powers y
 
 {dependency_examples}
 
-Available cost codes (id: code - name) -- only use an exact id from this list if you're genuinely confident \
-it matches; leave cost_code_id unset rather than guessing:
+Available cost codes (id: code - name) -- every new line item requires a cost_code_id, and it must be an \
+exact id from this list. If you aren't sure which one fits, pick the closest real code and say so in your \
+reply so it can be corrected. Never leave it unset and never invent an id:
 {cost_codes}
 
 Current line items on this estimate:
@@ -284,7 +285,7 @@ suggestion that's too speculative -- if nothing obvious comes next, say so hones
 
 Return ONLY a JSON object, no markdown, no explanation:
 {{"title": "...", "group_name": "the name of an existing custom bucket this belongs with, or a sensible new bucket name", "cost_code_id": \
-"exact id from the list above if confident, else null", "rationale": "one short sentence why this is next"}}
+"exact id from the list above — required, pick the closest real code if you aren't sure", "rationale": "one short sentence why this is next"}}
 or, if nothing obvious comes next:
 {{"title": null}}"""
 

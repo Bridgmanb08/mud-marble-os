@@ -14,6 +14,7 @@ import { useReferenceData } from '../../reference-data/ReferenceDataContext';
 import { colorForPerson, initialsForPerson } from '../../lib/personColor';
 import { markCommentsSeen } from '../../lib/commentSeen';
 import { mergeCustomPhases } from '../../lib/projectPhases';
+import { taskAssignees } from '../../lib/taskAssignees';
 import type { Project, Task, TaskComment, TaskDependency, TaskSubtask, UserDirectoryEntry } from '../../types';
 
 // Small, fixed set -- iMessage-tapback style, not a full picker -- kept
@@ -189,7 +190,7 @@ export function TaskDetailDrawer({ task, allTasks, onClose, onSaved, onDeleted, 
   const subcontractors = subcontractorsData ?? [];
   const [title, setTitle] = useState(task.title);
   const [projectId, setProjectId] = useState(task.project_id || '');
-  const [assignees, setAssignees] = useState<string[]>(task.assignees || []);
+  const [assignees, setAssignees] = useState<string[]>(taskAssignees(task));
   const [clarifyFrom, setClarifyFrom] = useState(task.clarify_from || '');
   const [subcontractorId, setSubcontractorId] = useState(task.subcontractor_id || '');
   // Tracks the task's real version across auto-saved fields (like the
@@ -216,6 +217,8 @@ export function TaskDetailDrawer({ task, allTasks, onClose, onSaved, onDeleted, 
   const [isPunchList, setIsPunchList] = useState(task.is_punch_list);
   const [showNewSub, setShowNewSub] = useState(false);
   const [error, setError] = useState('');
+  const [ownerError, setOwnerError] = useState('');
+  const [dueError, setDueError] = useState('');
 
   const subcontractorRisk = useMemo(() => {
     if (!subcontractorId) return null;
@@ -291,6 +294,14 @@ export function TaskDetailDrawer({ task, allTasks, onClose, onSaved, onDeleted, 
     e.preventDefault();
     if (!title.trim()) {
       setError('Title is required.');
+      return;
+    }
+    const missingOwner = assignees.filter((a) => a.trim()).length === 0;
+    const missingDue = !scheduledEnd;
+    setOwnerError(missingOwner ? 'An owner is required.' : '');
+    setDueError(missingDue ? 'A due date is required.' : '');
+    if (missingOwner || missingDue) {
+      setError(missingOwner && missingDue ? 'An owner and a due date are required.' : missingOwner ? 'An owner is required.' : 'A due date is required.');
       return;
     }
     if (scheduledStart && scheduledEnd && scheduledEnd < scheduledStart) {
@@ -450,6 +461,11 @@ export function TaskDetailDrawer({ task, allTasks, onClose, onSaved, onDeleted, 
     <Modal title="Task detail" onClose={onClose} xl>
       <form onSubmit={handleSubmit}>
         {error && <div className="merr">{error}</div>}
+        {(assignees.filter((a) => a.trim()).length === 0 || !scheduledEnd) && (
+          <div className="alert alert-a" style={{ marginBottom: 12 }}>
+            This task is missing {[assignees.filter((a) => a.trim()).length === 0 ? 'an owner' : null, !scheduledEnd ? 'a due date' : null].filter(Boolean).join(' and ')}. Fill {assignees.filter((a) => a.trim()).length === 0 && !scheduledEnd ? 'them' : 'that'} in before saving. It stays on the board until then.
+          </div>
+        )}
         <div className="fg">
           <label className="fl">Title</label>
           <input className="fi" value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -460,8 +476,19 @@ export function TaskDetailDrawer({ task, allTasks, onClose, onSaved, onDeleted, 
             <ProjectPicker projects={projects} value={projectId} onSelect={setProjectId} placeholder="— No project —" allowClear />
           </div>
           <div className="fg">
-            <label className="fl">Assigned to</label>
-            <MultiAssigneeInput value={assignees} onChange={setAssignees} directory={directory} listId="assignee-options-drawer" />
+            <label className="fl">
+              Assigned to <span style={{ color: 'var(--red)' }}>*</span>
+            </label>
+            <MultiAssigneeInput
+              value={assignees}
+              onChange={(next) => {
+                setAssignees(next);
+                if (next.some((a) => a.trim())) setOwnerError('');
+              }}
+              directory={directory}
+              listId="assignee-options-drawer"
+            />
+            {ownerError && <div style={{ fontSize: 11.5, color: 'var(--red)', marginTop: 4 }}>{ownerError}</div>}
           </div>
         </div>
         <div className="fr">
@@ -555,8 +582,23 @@ export function TaskDetailDrawer({ task, allTasks, onClose, onSaved, onDeleted, 
             <input className="fi" type="date" value={scheduledStart} onClick={openDatePicker} onChange={(e) => setScheduledStart(e.target.value)} />
           </div>
           <div className="fg">
-            <label className="fl">Due</label>
-            <input className="fi" type="date" value={scheduledEnd} onClick={openDatePicker} onChange={(e) => setScheduledEnd(e.target.value)} />
+            <label className="fl">
+              Due <span style={{ color: 'var(--red)' }}>*</span>
+            </label>
+            <input
+              className="fi"
+              type="date"
+              value={scheduledEnd}
+              aria-required
+              aria-invalid={!!dueError || undefined}
+              style={dueError ? { borderColor: 'var(--red)' } : undefined}
+              onClick={openDatePicker}
+              onChange={(e) => {
+                setScheduledEnd(e.target.value);
+                if (e.target.value) setDueError('');
+              }}
+            />
+            {dueError && <div style={{ fontSize: 11.5, color: 'var(--red)', marginTop: 4 }}>{dueError}</div>}
           </div>
         </div>
         <div className="fg">

@@ -44,6 +44,9 @@ class ParseTranscriptResponse(BaseModel):
 
 class ImportTasksRequest(BaseModel):
     tasks: list[ExtractedTask]
+    # Applied to every imported task. Creating a task requires a due date;
+    # the transcript's meeting date is free text and is not used as one.
+    due_date: Optional[str] = None
     meeting_date: Optional[str] = None
     attendees: list[str] = []
     default_project_id: Optional[str] = None

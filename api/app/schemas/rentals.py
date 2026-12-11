@@ -309,6 +309,8 @@ class RentalWorkOrderCreate(BaseModel):
     description: Optional[str] = None
     priority: str = "normal"
     assigned_to: Optional[str] = None
+    # Passed through to the linked task. Not a column on rental_work_orders.
+    due_date: Optional[str] = None
     # Pasted links (Google Photos or any https URL) that aren't already in
     # the description. Stored as text, never as a file.
     links: list[str] = []

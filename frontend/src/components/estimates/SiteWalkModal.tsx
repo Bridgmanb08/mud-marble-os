@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { IconAlertTriangle, IconVideo, IconX } from '@tabler/icons-react';
 import { api, ApiError } from '../../api/client';
 import { Modal } from '../ui/Modal';
+import { CostCodeSelect } from '../ui/CostCodeSelect';
+import { useReferenceData } from '../../reference-data/ReferenceDataContext';
 import type { FileDetection } from '../../lib/importHandoff';
 import { useToast } from '../ui/Toast';
 import {
@@ -76,6 +78,8 @@ export function SiteWalkModal({
   onImportFile?: (file: File, detection: FileDetection) => void;
 }) {
   const toast = useToast();
+  const { costCodes: costCodesData } = useReferenceData();
+  const costCodes = costCodesData ?? [];
   const [clips, setClips] = useState<Clip[]>([]);
   const [pasted, setPasted] = useState('');
   const [phase, setPhase] = useState<'pick' | 'working' | 'review'>('pick');
@@ -242,6 +246,13 @@ export function SiteWalkModal({
   async function apply() {
     const chosen = rows.filter((r) => r.keep);
     if (chosen.length === 0) return;
+    const missing = chosen.filter((r) => !r.cost_code_id);
+    if (missing.length) {
+      setError(
+        `A cost code is required on every line. Pick one for ${missing.length === 1 ? missing[0].title : `${missing.length} lines`} before adding them.`
+      );
+      return;
+    }
     setApplying(true);
     try {
       const res = await api.post<{ added_count: number; errors: string[] }>(`/estimates/${estimateId}/site-walk/apply`, {
@@ -401,6 +412,18 @@ export function SiteWalkModal({
                       </td>
                       <td>
                         <input className="fi" value={r.title} onChange={(e) => patch({ title: e.target.value })} />
+                        <div style={{ marginTop: 6 }}>
+                          <CostCodeSelect
+                            costCodes={costCodes}
+                            value={r.cost_code_id || ''}
+                            onSelect={(code) => patch({ cost_code_id: code ? code.id : null })}
+                            required
+                            invalid={r.keep && !r.cost_code_id}
+                          />
+                          {r.keep && !r.cost_code_id && (
+                            <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 4 }}>Cost code required</div>
+                          )}
+                        </div>
                       </td>
                       <td>
                         <input className="fi" value={r.group_name || ''} onChange={(e) => patch({ group_name: e.target.value || null })} />

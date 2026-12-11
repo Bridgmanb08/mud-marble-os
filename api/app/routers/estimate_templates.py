@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from ..deps import CurrentUser, get_current_user
+from ..cost_code_guard import assert_active_cost_code, enforce_line_item_cost_code
 from ..estimate_defaults import DEFAULT_CLOSING_TEXT
 from ..estimate_import import bucket_for, guess_mapping, normalize_markup, parse_cost_code, parse_workbook
 from ..schemas.estimate_templates import (
@@ -118,6 +119,19 @@ async def apply_template(template_id: str, body: ApplyTemplateRequest, _: Curren
     if not templates:
         raise HTTPException(status_code=404, detail="Template not found")
 
+    items = await db_get("estimate_template_items", f"?template_id=eq.{template_id}&order=sort_order.asc")
+    missing = [i.get("title") or "Untitled" for i in items if not i.get("cost_code_id")]
+    if missing:
+        shown = ", ".join(missing[:5])
+        extra = f" (+{len(missing) - 5} more)" if len(missing) > 5 else ""
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Every line needs a cost code before this template can be applied. "
+                f"Open the template and add one on: {shown}{extra}"
+            ),
+        )
+
     siblings = await db_get(
         "estimates", f"?project_id=eq.{body.project_id}&select=version&order=version.desc&limit=1"
     )
@@ -135,7 +149,6 @@ async def apply_template(template_id: str, body: ApplyTemplateRequest, _: Curren
         )
     )[0]
 
-    items = await db_get("estimate_template_items", f"?template_id=eq.{template_id}&order=sort_order.asc")
     if items:
         await db_post_many(
             "estimate_line_items",
@@ -202,6 +215,7 @@ async def list_template_items(template_id: str, _: CurrentUser = Depends(get_cur
 async def create_template_item(
     template_id: str, body: TemplateLineItemCreate, _: CurrentUser = Depends(get_current_user)
 ):
+    await assert_active_cost_code(body.cost_code_id)
     builder_cost, owner_price = _compute_costs(body.quantity, body.unit_cost, body.markup_type, body.markup_value)
     data = {
         **body.model_dump(exclude_none=True),
@@ -222,10 +236,11 @@ async def update_template_item(
     if not existing_rows:
         raise HTTPException(status_code=404, detail="Line item not found")
     existing = existing_rows[0]
-    # exclude_unset (not exclude_none) -- a caller may need to explicitly
-    # clear a field (e.g. removing a cost_code_id), and that null has to
-    # reach the database instead of being silently dropped.
+    # exclude_unset (not exclude_none) so a nullable note can be cleared.
+    # cost_code_id cannot: a content save has to leave an active cost code.
     updates = body.model_dump(exclude_unset=True)
+    merged_code = updates["cost_code_id"] if "cost_code_id" in updates else existing.get("cost_code_id")
+    await enforce_line_item_cost_code(set(body.model_fields_set), merged_code)
     merged = {**existing, **updates}
     builder_cost, owner_price = _compute_costs(
         merged.get("quantity") or 0, merged.get("unit_cost") or 0, merged.get("markup_type") or "percent", merged.get("markup_value") or 0
@@ -315,9 +330,14 @@ async def import_commit(body: ImportCommitRequest, _: CurrentUser = Depends(get_
         code = parse_cost_code(raw_cost_code)
         cost_code_id = codes_by_code.get(code.lower()) if code else None
         notes_internal = internal_notes or ""
-        if raw_cost_code and not cost_code_id:
-            notes_internal = f"{notes_internal}\n[Source cost code not matched: {raw_cost_code}]".strip()
-            dropped.append(f"'{title}' referenced cost code '{raw_cost_code}' which doesn't match any active code -- left unassigned")
+        if not cost_code_id:
+            if raw_cost_code:
+                dropped.append(
+                    f"'{title}' referenced cost code '{raw_cost_code}' which doesn't match any active code — skipped. A cost code is required."
+                )
+            else:
+                dropped.append(f"'{title}' has no cost code — skipped. A cost code is required.")
+            continue
 
         items_to_insert.append(
             {

@@ -5,6 +5,7 @@ import { Modal } from '../ui/Modal';
 import { MentionTextarea } from '../ui/MentionTextarea';
 import { useToast } from '../ui/Toast';
 import { assertMediaSize, readWeblocUrl, uploadWorkOrderMedia } from '../../lib/fileUpload';
+import { openDatePicker } from '../../lib/datePicker';
 import { UploadProgress } from './UploadProgress';
 import type { RentalProperty, RentalWorkOrder } from '../../types';
 
@@ -26,6 +27,7 @@ export function NewRentalWorkOrderModal({
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState('normal');
   const [assignedTo, setAssignedTo] = useState('');
+  const [dueDate, setDueDate] = useState('');
   const [links, setLinks] = useState<string[]>([]);
   const [linkDraft, setLinkDraft] = useState('');
   const [files, setFiles] = useState<File[]>([]);
@@ -82,6 +84,10 @@ export function NewRentalWorkOrderModal({
       showError('Property and title are required.');
       return;
     }
+    if (!assignedTo.trim() || !dueDate) {
+      showError(!assignedTo.trim() && !dueDate ? 'An owner and a due date are required.' : !assignedTo.trim() ? 'An owner is required.' : 'A due date is required.');
+      return;
+    }
     for (const file of files) {
       try {
         assertMediaSize(file);
@@ -99,7 +105,8 @@ export function NewRentalWorkOrderModal({
         title: title.trim(),
         description: description.trim() || null,
         priority,
-        assigned_to: assignedTo.trim() || null,
+        assigned_to: assignedTo.trim(),
+        due_date: dueDate,
         links,
       });
       const failed: string[] = [];
@@ -239,9 +246,17 @@ export function NewRentalWorkOrderModal({
             </select>
           </div>
           <div className="fg">
-            <label className="fl">Assigned to</label>
+            <label className="fl">
+              Assigned to <span style={{ color: 'var(--red)' }}>*</span>
+            </label>
             <input className="fi" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} />
           </div>
+        </div>
+        <div className="fg">
+          <label className="fl">
+            Due <span style={{ color: 'var(--red)' }}>*</span>
+          </label>
+          <input className="fi" type="date" value={dueDate} onClick={openDatePicker} onChange={(e) => setDueDate(e.target.value)} />
         </div>
         <div className="ma">
           <button type="button" className="btn" onClick={onClose} disabled={saving}>

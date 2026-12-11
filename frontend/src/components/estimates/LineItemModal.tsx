@@ -119,11 +119,13 @@ export function LineItemModal({
   const [notesInternal, setNotesInternal] = useState(item?.notes_internal || '');
   const [notesExternal, setNotesExternal] = useState(item?.notes_external || defaultNotesExternal || '');
   const [error, setError] = useState('');
+  const [costCodeError, setCostCodeError] = useState('');
   const [saving, setSaving] = useState(false);
 
   function handleSelectCostCode(match: CostCode | null) {
     const previous = costCodes.find((c) => c.id === costCodeId);
     setCostCodeId(match ? match.id : '');
+    if (match) setCostCodeError('');
     // Auto-fill the standard scope language for this cost code (Settings >
     // Cost codes). Only into a description that's blank or still just the
     // previous code's own standard text -- never over something typed.
@@ -215,6 +217,11 @@ export function LineItemModal({
       setError('Item name is required.');
       return;
     }
+    if (!costCodeId) {
+      setCostCodeError('A cost code is required.');
+      setError('A cost code is required.');
+      return;
+    }
     setSaving(true);
     setError('');
     // A typed bucket name that matches one already on the estimate (any
@@ -223,7 +230,7 @@ export function LineItemModal({
     const match = typed ? (existingBuckets || []).find((o) => o.name.toLowerCase() === typed.toLowerCase()) : undefined;
     const bucketName = match ? match.name : typed;
     const payload = {
-      cost_code_id: costCodeId || null,
+      cost_code_id: costCodeId,
       bucket: match ? match.kind : bucket,
       group_name: bucketName || null,
       title: title.trim(),
@@ -442,8 +449,24 @@ export function LineItemModal({
           )}
           <div className={isChangeOrder ? 'fr' : 'fr3'}>
             <div className="fg">
-              <label className="fl">Cost code</label>
-              <CostCodeSelect costCodes={costCodes} value={costCodeId} onSelect={handleSelectCostCode} />
+              <label className="fl">
+                Cost code <span style={{ color: 'var(--red)' }}>*</span>
+              </label>
+              <CostCodeSelect
+                costCodes={costCodes}
+                value={costCodeId}
+                onSelect={handleSelectCostCode}
+                required
+                invalid={!!costCodeError || (!!item && !costCodeId)}
+              />
+              {!!item && !costCodeId && !costCodeError && (
+                <div style={{ fontSize: 11.5, color: 'var(--amber)', marginTop: 4 }}>
+                  This line was saved without a cost code. Pick one before saving.
+                </div>
+              )}
+              {costCodeError && (
+                <div style={{ fontSize: 11.5, color: 'var(--red)', marginTop: 4 }}>{costCodeError}</div>
+              )}
             </div>
             <div className="fg">
               <label className="fl">Cost type</label>

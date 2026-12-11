@@ -190,9 +190,9 @@ def main() -> None:
             code = parse_cost_code(raw_cost_code)
             cost_code_id = codes_by_code.get(code.lower()) if code else None
             notes_internal = internal_notes or ""
-            if raw_cost_code and not cost_code_id:
-                notes_internal = f"{notes_internal}\n[Source cost code not matched: {raw_cost_code}]".strip()
-                unmatched.append((job["name"], title, raw_cost_code))
+            if not cost_code_id:
+                unmatched.append((job["name"], title, raw_cost_code or "(blank)"))
+                continue
 
             item_r = client.post(
                 f"/api/estimates/{estimate['id']}/items",
@@ -219,7 +219,7 @@ def main() -> None:
         print(f"  Imported {created} line items.{skip_note}")
 
     if unmatched:
-        print("\n=== Line items whose source cost code didn't match your existing cost code list (noted on the item, not blocking) ===")
+        print("\n=== Line items skipped because they have no matching active cost code ===")
         for job_name, title, raw in unmatched:
             print(f"  {job_name} / {title}: '{raw}'")
 
