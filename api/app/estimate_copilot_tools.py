@@ -107,8 +107,18 @@ def format_line_items(items: list[dict]) -> str:
         cc = i.get("cost_codes") or {}
         cc_label = f"{cc['code']} - {cc['name']}" if cc else "no cost code"
         split = ""
-        if i.get("unit_cost_labor") is not None or i.get("unit_cost_material") is not None:
-            split = f" (labor {_money(i.get('unit_cost_labor'))} + material {_money(i.get('unit_cost_material'))})"
+        labor = i.get("unit_cost_labor")
+        material = i.get("unit_cost_material")
+        # 0 + 0 next to a real unit cost is a placeholder, not a split. Showing
+        # it makes a description edit look like the price should be zero.
+        placeholder_split = (
+            (labor is not None or material is not None)
+            and (labor or 0) == 0
+            and (material or 0) == 0
+            and (i.get("unit_cost") or 0) != 0
+        )
+        if (labor is not None or material is not None) and not placeholder_split:
+            split = f" (labor {_money(labor)} + material {_money(material)})"
         unit = f" {i['unit']}" if i.get("unit") else ""
         markup_type = i.get("markup_type") or "percent"
         lines.append(
@@ -602,7 +612,8 @@ ESTIMATE_TOOLS: list[dict] = [
     },
     {
         "name": "update_line_item",
-        "description": "Edit an existing line item on this estimate. Only include the fields you're actually changing.",
+        "description": "Edit an existing line item on this estimate. Only include the fields you're actually changing. "
+        "When changing a description (notes_external) or other wording, omit unit_cost, unit_cost_labor, and unit_cost_material -- a labor $0 + material $0 is not the price.",
         "input_schema": {
             "type": "object",
             "properties": {

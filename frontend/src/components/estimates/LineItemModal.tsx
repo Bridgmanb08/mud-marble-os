@@ -45,6 +45,23 @@ const COST_TYPES = [
 const NEW_BUCKET = '__new_bucket__';
 const DEFAULT_LABELS = new Set(BUCKETS.map((b) => b.label.toLowerCase()));
 
+// Labor/material inputs that still add up to the line's unit cost. A null
+// split, or 0 + 0 stored next to a real unit cost, is not a split -- the
+// worksheet price lives in unit_cost. Parking that number in Material keeps
+// a description edit from saving $0.
+function initialLaborMaterial(
+  unitCost: number | null | undefined,
+  labor: number | null | undefined,
+  material: number | null | undefined,
+): { labor: string; material: string } {
+  const cost = unitCost ?? 0;
+  const splitSum = (labor ?? 0) + (material ?? 0);
+  if ((labor == null && material == null) || (splitSum === 0 && cost !== 0)) {
+    return { labor: '0', material: String(cost) };
+  }
+  return { labor: String(labor ?? 0), material: String(material ?? 0) };
+}
+
 // A bucket is either one of the three defaults (Construction / Allowance / PM
 // Fee -- stored as just the type, no name) or a custom name that counts as one
 // of those types for totals. A name that spells a default ("construction")
@@ -93,25 +110,18 @@ export function LineItemModal({
   const [quantity, setQuantity] = useState(String(item?.quantity ?? 1));
   const [unit, setUnit] = useState(item?.unit || '');
   // Templates (a separate table with no labor/material columns) keep the
-  // single plain field; estimates and change orders always split it, so a
-  // legacy item that predates the split (both null) starts with the whole
-  // existing unit_cost parked in Material -- an arbitrary starting bucket
-  // that keeps the total unchanged until Brent actually splits it further.
+  // single plain field; estimates and change orders always split it. A line
+  // whose labor and material are both empty or both 0 still has its price in
+  // unit_cost -- that number starts in Material so saving a description
+  // doesn't write the price down to $0.
   const isTemplate = !!templateId;
   const existingSplit = !isTemplate && item ? (item as EstimateLineItem) : null;
+  const seededSplit = existingSplit
+    ? initialLaborMaterial(existingSplit.unit_cost, existingSplit.unit_cost_labor, existingSplit.unit_cost_material)
+    : { labor: '0', material: String(defaultUnitCost ?? 0) };
   const [unitCost, setUnitCost] = useState(String(item?.unit_cost ?? defaultUnitCost ?? 0));
-  const [laborCost, setLaborCost] = useState(String(existingSplit?.unit_cost_labor ?? 0));
-  const [materialCost, setMaterialCost] = useState(() => {
-    if (existingSplit) {
-      // Already split: keep it. Legacy item, never split: park the whole
-      // existing total here so nothing changes until Brent edits it.
-      if (existingSplit.unit_cost_labor != null || existingSplit.unit_cost_material != null) {
-        return String(existingSplit.unit_cost_material ?? 0);
-      }
-      return String(existingSplit.unit_cost ?? 0);
-    }
-    return String(defaultUnitCost ?? 0);
-  });
+  const [laborCost, setLaborCost] = useState(seededSplit.labor);
+  const [materialCost, setMaterialCost] = useState(seededSplit.material);
   const [costType, setCostType] = useState(item?.cost_type || 'none');
   const [markupType, setMarkupType] = useState(item?.markup_type || 'percent');
   const [markupValue, setMarkupValue] = useState(String(item?.markup_value ?? 0));
@@ -171,13 +181,9 @@ export function LineItemModal({
     setQuantity(String(ref.quantity));
     setUnit(ref.unit || '');
     setUnitCost(String(ref.unit_cost));
-    if (ref.unit_cost_labor != null || ref.unit_cost_material != null) {
-      setLaborCost(String(ref.unit_cost_labor ?? 0));
-      setMaterialCost(String(ref.unit_cost_material ?? 0));
-    } else {
-      setLaborCost('0');
-      setMaterialCost(String(ref.unit_cost));
-    }
+    const seeded = initialLaborMaterial(ref.unit_cost, ref.unit_cost_labor, ref.unit_cost_material);
+    setLaborCost(seeded.labor);
+    setMaterialCost(seeded.material);
     setCostType(ref.cost_type);
     setMarkupType(ref.markup_type);
     setMarkupValue(String(ref.markup_value));
@@ -230,10 +236,15 @@ export function LineItemModal({
       quantity: qty,
       unit: unit.trim() || null,
       unit_cost: cost,
-      // The backend derives unit_cost from these two whenever either is
-      // sent, so this is the one place that actually sets the price for
-      // estimates/change orders; unit_cost above only matters for templates.
-      ...(isTemplate ? {} : { unit_cost_labor: labor, unit_cost_material: material }),
+      // The backend derives unit_cost from these two whenever either carries
+      // a price. Sending 0 and 0 while also changing the description used to
+      // wipe a real unit_cost, so a cleared price is sent as an explicit
+      // null split plus unit_cost 0 instead of echoed zeros.
+      ...(isTemplate
+        ? {}
+        : cost === 0
+          ? { unit_cost_labor: null, unit_cost_material: null }
+          : { unit_cost_labor: labor, unit_cost_material: material }),
       cost_type: costType,
       markup_type: markupType,
       markup_value: markup,
