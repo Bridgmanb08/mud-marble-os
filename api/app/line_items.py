@@ -40,15 +40,113 @@ def compute_costs(quantity: float, unit_cost: float, markup_type: str, markup_va
     return builder_cost, owner_price
 
 
+# Wording edits. A save that touches one of these must not zero the price
+# just because the labor/material columns are stored as 0.
+_TEXT_FIELDS = ("description", "notes_external", "notes_internal", "title")
+
+
+def _split_sum(labor, material) -> float:
+    return round((labor or 0) + (material or 0), 2)
+
+
+def _is_zero(value) -> bool:
+    return value is None or value == 0
+
+
+def _is_placeholder_split(labor, material, unit_cost) -> bool:
+    """0 and 0 stored beside a real unit cost. Null/null is not this -- that
+    case never overrides unit_cost. The zeros are a leftover, not a price."""
+    if labor is None and material is None:
+        return False
+    return _split_sum(labor, material) == 0 and not _is_zero(unit_cost)
+
+
 def _resolve_unit_cost(fields: dict) -> dict:
-    """When either labor or material is set, unit_cost is their sum -- the
-    split is just how the number is entered; everything downstream (builder
-    cost, owner price, margin) still reads the one unit_cost field, same as
-    before this existed. Computed server-side (not trusted from the client)
-    so a stale or hand-crafted request can't desync the two."""
-    if fields.get("unit_cost_labor") is not None or fields.get("unit_cost_material") is not None:
-        fields["unit_cost"] = round((fields.get("unit_cost_labor") or 0) + (fields.get("unit_cost_material") or 0), 2)
+    """When either labor or material carries a price, unit_cost is their sum.
+    The split is just how the number is entered; everything downstream still
+    reads the one unit_cost field. A 0 + 0 split is not a price, so it must
+    not wipe a unit_cost that was actually set."""
+    labor = fields.get("unit_cost_labor")
+    material = fields.get("unit_cost_material")
+    if labor is None and material is None:
+        return fields
+    derived = _split_sum(labor, material)
+    if derived == 0 and not _is_zero(fields.get("unit_cost")):
+        return fields
+    fields["unit_cost"] = derived
     return fields
+
+
+def _pricing_after_update(existing: dict, updates: dict) -> tuple[dict, float]:
+    """unit_cost to recompute builder_cost/owner_price from, plus the updates
+    to write. A description (or other wording) edit must not change the price.
+
+    Many lines store unit_cost_labor and unit_cost_material as 0 next to a
+    real unit_cost. Treating that 0 + 0 as the price -- which is what happens
+    if the stored row, or a form that echoes it, is run through the split --
+    zeros unit_cost, builder_cost, and owner_price on every save.
+    """
+    updates = dict(updates)
+    existing_cost = existing.get("unit_cost") or 0
+    existing_labor = existing.get("unit_cost_labor")
+    existing_material = existing.get("unit_cost_material")
+    placeholder = _is_placeholder_split(existing_labor, existing_material, existing_cost)
+    text_edit = any(field in updates for field in _TEXT_FIELDS)
+
+    # Explicit "no split": both sides sent as null. Trust unit_cost, including 0,
+    # so a line can actually be cleared to $0. A form that is only echoing the
+    # stored zeros sends 0, not null.
+    if (
+        "unit_cost_labor" in updates
+        and "unit_cost_material" in updates
+        and updates["unit_cost_labor"] is None
+        and updates["unit_cost_material"] is None
+    ):
+        cost = updates["unit_cost"] if "unit_cost" in updates else existing_cost
+        updates["unit_cost"] = cost
+        return updates, cost
+
+    if "unit_cost_labor" in updates or "unit_cost_material" in updates:
+        labor = updates["unit_cost_labor"] if "unit_cost_labor" in updates else existing_labor
+        material = updates["unit_cost_material"] if "unit_cost_material" in updates else existing_material
+        derived = _split_sum(labor, material)
+        echoed = (
+            placeholder
+            and derived == 0
+            and _is_zero(updates.get("unit_cost", 0))
+            and text_edit
+        )
+        if echoed:
+            updates.pop("unit_cost", None)
+            updates.pop("unit_cost_labor", None)
+            updates.pop("unit_cost_material", None)
+            return updates, existing_cost
+        if derived != 0 or not placeholder:
+            updates["unit_cost"] = derived
+            return updates, derived
+        # Placeholder row, split sent as 0 + 0, and this is not a wording edit.
+        # A non-zero unit_cost in the same request is the price; otherwise the
+        # caller is clearing the line.
+        if "unit_cost" in updates and not _is_zero(updates["unit_cost"]):
+            return updates, updates["unit_cost"]
+        updates["unit_cost"] = 0
+        return updates, 0
+
+    # This request doesn't set the split. A stored 0 + 0 must not become the price.
+    if placeholder or (existing_labor is None and existing_material is None):
+        if "unit_cost" not in updates:
+            return updates, existing_cost
+        if text_edit and _is_zero(updates["unit_cost"]) and not _is_zero(existing_cost):
+            updates.pop("unit_cost", None)
+            return updates, existing_cost
+        return updates, updates["unit_cost"]
+
+    # A real stored split stays the source of unit_cost, so a wording edit
+    # can't leave unit_cost and the split saying different things.
+    derived = _split_sum(existing_labor, existing_material)
+    if derived != existing_cost or ("unit_cost" in updates and updates["unit_cost"] != derived):
+        updates["unit_cost"] = derived
+    return updates, derived
 
 
 async def check_not_below_invoiced(item_id: str, new_owner_price: float) -> None:
@@ -115,15 +213,18 @@ async def update_item(item_id: str, body: LineItemUpdate) -> dict:
     # clear a field (e.g. removing a cost_code_id or notes_external), and
     # that null has to reach the database instead of being silently dropped.
     updates = body.model_dump(exclude_unset=True)
-    merged = _resolve_unit_cost({**existing, **updates})
-    if merged["unit_cost"] != existing.get("unit_cost"):
-        updates["unit_cost"] = merged["unit_cost"]
+    updates, unit_cost = _pricing_after_update(existing, updates)
+    merged = {**existing, **updates}
     builder_cost, owner_price = compute_costs(
         merged.get("quantity") or 0,
-        merged.get("unit_cost") or 0,
+        unit_cost,
         merged.get("markup_type") or "percent",
         merged.get("markup_value") or 0,
     )
+    if unit_cost != existing.get("unit_cost"):
+        updates["unit_cost"] = unit_cost
+    else:
+        updates.pop("unit_cost", None)
     await check_not_below_invoiced(item_id, owner_price)
     updates["builder_cost"] = builder_cost
     updates["owner_price"] = owner_price

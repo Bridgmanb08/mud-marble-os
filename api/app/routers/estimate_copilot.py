@@ -122,7 +122,9 @@ contradict what's already been agreed to:
 
 How pricing works in this app -- get this right when you create or change a line:
 - builder cost = quantity x unit cost. The unit cost can be split into labor and material (unit_cost_labor + \
-unit_cost_material); when you know the split, use it, since the in-house sheets track labor and material separately.
+unit_cost_material); when you know the split, use it, since the in-house sheets track labor and material separately. \
+A labor and material of $0 + $0 is not a real split -- the unit cost is the price. When you edit a description \
+(notes_external) or other wording, do not send unit_cost, unit_cost_labor, or unit_cost_material.
 - The client price adds a markup to the builder cost, one of three kinds: "percent" (a % on top), "flat" (one \
 dollar amount for the whole line, NOT per unit), or "per_unit" (dollars of profit PER UNIT of quantity -- e.g. \
 $6 per unit on 2,625 units is $15,750 of profit). A line priced by profit-per-unit must use per_unit; a flat \
