@@ -34,6 +34,9 @@ import { useGroupedLineItemDrag } from '../components/estimates/useGroupedLineIt
 import { SaveAsTemplateModal } from '../components/estimates/SaveAsTemplateModal';
 import { InsertFromTemplateModal } from '../components/estimates/InsertFromTemplateModal';
 import { RichTextEditor } from '../components/ui/RichTextEditor';
+import { TitlePricingWarning } from '../components/ui/TitlePricingWarning';
+import { CollapsibleNotes } from '../components/ui/CollapsibleNotes';
+import { clientFacingProjectName, workingEstimateTitle } from '../lib/naming';
 import type { Estimate, EstimateLineItem, NextItemSuggestion } from '../types';
 
 const STATUS_OPTIONS = [
@@ -58,13 +61,13 @@ export default function EstimateWorksheet() {
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [items, setItems] = useState<EstimateLineItem[]>([]);
   const [siblings, setSiblings] = useState<Estimate[]>([]);
-  const [showMore, setShowMore] = useState(false);
   // Collapsed by default -- the closing text editor in particular is a
   // tall, always-scrollable box full of boilerplate; left expanded, a mouse
   // wheel scroll over it gets captured by the editor's own inner scroll
   // instead of continuing down the page toward the worksheet below.
   const [showTextFields, setShowTextFields] = useState(false);
   const [title, setTitle] = useState('');
+  const [internalTitle, setInternalTitle] = useState('');
   const [approvalDeadline, setApprovalDeadline] = useState('');
   const [notesInternal, setNotesInternal] = useState('');
   const [introductoryText, setIntroductoryText] = useState('');
@@ -120,6 +123,7 @@ export default function EstimateWorksheet() {
       ]);
       setEstimate(est);
       setTitle(est.title || '');
+      setInternalTitle(est.internal_title || '');
       setApprovalDeadline(est.approval_deadline?.slice(0, 10) || '');
       setNotesInternal(est.notes_internal || '');
       setIntroductoryText(est.introductory_text || '');
@@ -250,6 +254,7 @@ export default function EstimateWorksheet() {
     // title or text someone else saved since with the old value shown here.
     const next = {
       title: title.trim() || null,
+      internal_title: internalTitle.trim() || null,
       approval_deadline: approvalDeadline || null,
       notes_internal: notesInternal.trim() || null,
       introductory_text: introductoryText.trim() || null,
@@ -257,6 +262,7 @@ export default function EstimateWorksheet() {
     };
     const current: typeof next = {
       title: estimate.title?.trim() || null,
+      internal_title: estimate.internal_title?.trim() || null,
       approval_deadline: estimate.approval_deadline?.slice(0, 10) || null,
       notes_internal: estimate.notes_internal?.trim() || null,
       introductory_text: estimate.introductory_text?.trim() || null,
@@ -279,10 +285,10 @@ export default function EstimateWorksheet() {
     }
   }
 
-  async function saveTitle(next: string | null) {
+  async function saveInternalTitle(next: string | null) {
     if (!id) return;
     try {
-      await api.patch(`/estimates/${id}`, { title: next });
+      await api.patch(`/estimates/${id}`, { internal_title: next });
       load();
     } catch (e) {
       toast(e instanceof ApiError ? e.message : 'Failed to rename estimate', true);
@@ -400,13 +406,17 @@ export default function EstimateWorksheet() {
       <div className="ph" style={{ flexWrap: 'wrap', gap: 12 }}>
         <div>
           <EditableTitle
-            value={estimate.title}
-            fallback={estimate.projects?.name?.replace(/\|.*/, '').trim() || 'Estimate'}
+            value={estimate.internal_title ?? null}
+            fallback={workingEstimateTitle({ ...estimate, internal_title: null })}
             allowEmpty
-            onSave={saveTitle}
+            renameHint="Click to edit the internal title (team only, never shown to client)"
+            onSave={saveInternalTitle}
           />
+          <p style={{ fontSize: 12, color: 'var(--t3)', margin: '2px 0 4px' }}>
+            Shown to client: {estimate.title?.trim() || `Proposal for ${clientFacingProjectName(estimate.projects?.name) || 'this project'}`}
+          </p>
           <p>
-            {estimate.title ? `${estimate.projects?.name?.replace(/\|.*/, '').trim() || ''} · ` : ''}Version {estimate.version} ·{' '}
+            {clientFacingProjectName(estimate.projects?.name) ? `${clientFacingProjectName(estimate.projects?.name)} · ` : ''}Version {estimate.version} ·{' '}
             <select
               className="fi"
               style={{ width: 'auto', display: 'inline-block', fontSize: 12, padding: '2px 6px' }}
@@ -455,8 +465,13 @@ export default function EstimateWorksheet() {
 
       <div className="card" style={{ padding: 20, marginBottom: 16 }}>
         <div className="fg">
-          <label className="fl">Title</label>
-          <input className="fi" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`Proposal for ${estimate.projects?.name || 'project'}`} />
+          <label className="fl">Client-facing title (shown to client)</label>
+          <input className="fi" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`Proposal for ${clientFacingProjectName(estimate.projects?.name) || 'project'}`} />
+          <TitlePricingWarning value={title} />
+        </div>
+        <div className="fg">
+          <label className="fl">Internal title (team only, never shown to client)</label>
+          <input className="fi" value={internalTitle} onChange={(e) => setInternalTitle(e.target.value)} placeholder="e.g. $25/SF profit target" />
         </div>
         <div className="fg">
           <label className="fl">Approval deadline</label>
@@ -492,15 +507,14 @@ export default function EstimateWorksheet() {
           </>
         )}
 
-        <button type="button" className="btn btn-ghost btn-sm" style={{ marginBottom: 14 }} onClick={() => setShowMore((v) => !v)}>
-          {showMore ? 'Hide' : 'Show'} internal notes
-        </button>
-        {showMore && (
-          <div className="fg" style={{ marginBottom: 0 }}>
-            <label className="fl">Internal notes</label>
-            <textarea className="fi" value={notesInternal} onChange={(e) => setNotesInternal(e.target.value)} />
-          </div>
-        )}
+        <CollapsibleNotes
+          storageKey={`estimate:${estimate.id}`}
+          title="Internal notes (team only, never shown to client)"
+          text={notesInternal}
+          empty="No internal notes yet."
+        >
+          <textarea className="fi" value={notesInternal} onChange={(e) => setNotesInternal(e.target.value)} rows={6} />
+        </CollapsibleNotes>
         <div className="ma" style={{ marginTop: 14 }}>
           <button type="button" className="btn btn-p btn-sm" onClick={saveMeta} disabled={savingMeta}>
             {savingMeta ? 'Saving…' : 'Save details'}

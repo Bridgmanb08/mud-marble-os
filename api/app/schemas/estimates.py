@@ -1,8 +1,16 @@
 from typing import Optional
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from ..schema_validators import forbid_null
+
+# OpenAPI text for the estimating API. `title` is the only name a client sees.
+_CLIENT_TITLE = (
+    "Client-facing title. This is the only estimate name printed on proposals and other "
+    "documents a client sees. Keep profit, margin, $/SF, and other internal pricing out of it."
+)
+_INTERNAL_TITLE = "Team-only name. Shown on internal lists. Never printed for a client."
+_INTERNAL_NOTES = "Team-only notes. Never printed for a client."
 
 
 class ProjectBrief(BaseModel):
@@ -15,9 +23,10 @@ class EstimateCreate(BaseModel):
     project_id: str
     version: int = 1
     status: str = "draft"
-    title: Optional[str] = None
+    title: Optional[str] = Field(None, description=_CLIENT_TITLE)
+    internal_title: Optional[str] = Field(None, description=_INTERNAL_TITLE)
     pm_fee_total: float = 0
-    notes_internal: Optional[str] = None
+    notes_internal: Optional[str] = Field(None, description=_INTERNAL_NOTES)
     approval_deadline: Optional[str] = None
     introductory_text: Optional[str] = None
     closing_text: Optional[str] = None
@@ -25,9 +34,10 @@ class EstimateCreate(BaseModel):
 
 class EstimateUpdate(BaseModel):
     status: Optional[str] = None
-    title: Optional[str] = None
+    title: Optional[str] = Field(None, description=_CLIENT_TITLE)
+    internal_title: Optional[str] = Field(None, description=_INTERNAL_TITLE)
     pm_fee_total: Optional[float] = None
-    notes_internal: Optional[str] = None
+    notes_internal: Optional[str] = Field(None, description=_INTERNAL_NOTES)
     approval_deadline: Optional[str] = None
     introductory_text: Optional[str] = None
     closing_text: Optional[str] = None
@@ -47,9 +57,10 @@ class EstimateOut(BaseModel):
     project_id: str
     version: int
     status: str
-    title: Optional[str] = None
+    title: Optional[str] = Field(None, description=_CLIENT_TITLE)
+    internal_title: Optional[str] = Field(None, description=_INTERNAL_TITLE)
     pm_fee_total: Optional[float] = None
-    notes_internal: Optional[str] = None
+    notes_internal: Optional[str] = Field(None, description=_INTERNAL_NOTES)
     approval_deadline: Optional[str] = None
     introductory_text: Optional[str] = None
     closing_text: Optional[str] = None

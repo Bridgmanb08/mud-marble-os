@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { IconBriefcase, IconChevronDown, IconSearch } from '@tabler/icons-react';
 import { api } from '../../api/client';
+import { workingProjectName } from '../../lib/naming';
 import type { Project } from '../../types';
 
 export function JobSwitcher() {
@@ -30,7 +31,11 @@ export function JobSwitcher() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const filtered = projects.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const filtered = projects.filter((p) => {
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    return `${p.name} ${p.internal_title || ''}`.toLowerCase().includes(q);
+  });
 
   return (
     <div ref={containerRef} style={{ position: 'relative' }}>
@@ -76,7 +81,7 @@ export function JobSwitcher() {
                     setQuery('');
                   }}
                 >
-                  <div style={{ fontSize: 13 }}>{p.name.replace(/\|.*/, '').trim()}</div>
+                  <div style={{ fontSize: 13 }}>{workingProjectName(p)}</div>
                   <div style={{ fontSize: 11, color: 'var(--t3)', textTransform: 'capitalize' }}>{p.status}</div>
                 </button>
               ))

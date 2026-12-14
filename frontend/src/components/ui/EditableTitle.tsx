@@ -17,12 +17,14 @@ export function EditableTitle({
   fallback,
   prefix,
   allowEmpty = false,
+  renameHint = 'Click to rename',
   onSave,
 }: {
   value: string | null;
   fallback: string;
   prefix?: string;
   allowEmpty?: boolean;
+  renameHint?: string;
   onSave: (next: string | null) => Promise<void> | void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -89,7 +91,7 @@ export function EditableTitle({
         type="button"
         className="btn-reset"
         onClick={startEditing}
-        title="Click to rename"
+        title={renameHint}
         style={{ font: 'inherit', color: 'inherit', cursor: 'text', textAlign: 'left', display: 'inline-flex', alignItems: 'center', gap: 6 }}
       >
         {shown}

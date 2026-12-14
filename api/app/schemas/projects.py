@@ -1,20 +1,28 @@
 from typing import Optional
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
+
+_CLIENT_NAME = (
+    "Client-facing project name. Proposals and invoices print the text before a |. "
+    "Keep profit, margin, $/SF, and other internal pricing out of it."
+)
+_INTERNAL_TITLE = "Team-only name. Shown on internal lists. Never printed for a client."
+_INTERNAL_NOTES = "Team-only notes. Never printed for a client."
 
 from ..date_validation import check_date_order
 from .sms_contacts import SmsContactBrief
 
 
 class ProjectCreate(BaseModel):
-    name: str
+    name: str = Field(description=_CLIENT_NAME)
+    internal_title: Optional[str] = Field(None, description=_INTERNAL_TITLE)
     address: Optional[str] = None
     zip: Optional[str] = None
     status: str = "lead"
     project_type: Optional[str] = None
     start_date: Optional[str] = None
     estimated_completion: Optional[str] = None
-    internal_notes: Optional[str] = None
+    internal_notes: Optional[str] = Field(None, description=_INTERNAL_NOTES)
     city: Optional[str] = "Indianapolis"
     state: Optional[str] = "IN"
     client_id: Optional[str] = None
@@ -29,14 +37,15 @@ class ProjectCreate(BaseModel):
 
 
 class ProjectUpdate(BaseModel):
-    name: Optional[str] = None
+    name: Optional[str] = Field(None, description=_CLIENT_NAME)
+    internal_title: Optional[str] = Field(None, description=_INTERNAL_TITLE)
     address: Optional[str] = None
     zip: Optional[str] = None
     status: Optional[str] = None
     project_type: Optional[str] = None
     start_date: Optional[str] = None
     estimated_completion: Optional[str] = None
-    internal_notes: Optional[str] = None
+    internal_notes: Optional[str] = Field(None, description=_INTERNAL_NOTES)
     city: Optional[str] = None
     state: Optional[str] = None
     client_id: Optional[str] = None
@@ -100,14 +109,15 @@ class ClientBrief(BaseModel):
 
 class ProjectOut(BaseModel):
     id: str
-    name: str
+    name: str = Field(description=_CLIENT_NAME)
+    internal_title: Optional[str] = Field(None, description=_INTERNAL_TITLE)
     address: Optional[str] = None
     zip: Optional[str] = None
     status: str
     project_type: Optional[str] = None
     start_date: Optional[str] = None
     estimated_completion: Optional[str] = None
-    internal_notes: Optional[str] = None
+    internal_notes: Optional[str] = Field(None, description=_INTERNAL_NOTES)
     city: Optional[str] = None
     state: Optional[str] = None
     client_id: Optional[str] = None

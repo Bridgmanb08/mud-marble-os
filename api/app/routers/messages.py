@@ -3,6 +3,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from ..client_facing import client_facing_project_name
 from ..deps import CurrentUser, require_admin
 from ..schemas.files import DownloadUrlResponse
 from ..schemas.messages import MessageOut, MessageThreadOut, SendMessageRequest
@@ -32,7 +33,7 @@ def _to_message_out(row: dict) -> MessageOut:
         status=row.get("status"),
         error_code=row.get("error_code"),
         project_id=row.get("project_id"),
-        project_name=(project.get("name") or "").split("|")[0].strip() or None if project else None,
+        project_name=client_facing_project_name(project) or None if project else None,
         sent_by=row.get("sent_by"),
         sent_by_name=sender.get("name") if sender else None,
         storage_path=row.get("storage_path"),

@@ -4,6 +4,7 @@ import { IconBriefcase } from '@tabler/icons-react';
 import { api } from '../api/client';
 import { useToast } from '../components/ui/Toast';
 import { fmt } from '../lib/format';
+import { workingProjectName } from '../lib/naming';
 import type { Project, Transaction } from '../types';
 
 export default function InHouse() {
@@ -48,9 +49,9 @@ export default function InHouse() {
         style={{ width: '100%', cursor: 'pointer' }}
         onClick={() => navigate(`/inhouse/${p.id}`)}
       >
-        <div className="av">{(p.name || '?')[0]}</div>
+        <div className="av">{(workingProjectName(p) || '?')[0]}</div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 13, fontWeight: 500 }}>{p.name.replace(/\|.*/, '').trim()}</div>
+          <div style={{ fontSize: 13, fontWeight: 500 }}>{workingProjectName(p)}</div>
           <div style={{ fontSize: 12, color: 'var(--t2)', marginTop: 2 }}>
             {p.clients ? `${p.clients.first_name || ''} ${p.clients.last_name || ''}`.trim() || 'No client' : 'No client'}
           </div>

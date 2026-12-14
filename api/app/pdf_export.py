@@ -14,6 +14,7 @@ from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import Image, Paragraph, Table, TableStyle
 
 from . import branding
+from .client_facing import client_facing_project_name
 
 # Every free-text value on a PDF (names, titles, descriptions) is
 # user-entered and has to be escaped before it reaches a reportlab
@@ -307,10 +308,10 @@ def fmt_pdf_date(raw) -> str:
 
 def breadcrumb_for(project: dict) -> str:
     """who this document is for / which job -- client name preferred, falls
-    back to the project name; the project name is appended too when it's
-    not already redundant with the client name."""
+    back to the client-facing project name; the project name is appended too
+    when it's not already redundant with the client name."""
     client = (project.get("clients") or {}) if project else {}
     client_name = f"{client.get('first_name') or ''} {client.get('last_name') or ''}".strip()
-    project_name = (project.get("name") or "").split("|")[0].strip()
+    project_name = client_facing_project_name(project)
     who = client_name or project_name
     return who + (f" | {project_name}" if project_name and project_name != who else "")

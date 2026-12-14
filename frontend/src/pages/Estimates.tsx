@@ -4,6 +4,7 @@ import { IconFileDollar } from '@tabler/icons-react';
 import { api, ApiError } from '../api/client';
 import { useToast } from '../components/ui/Toast';
 import { fmt } from '../lib/format';
+import { workingEstimateTitle } from '../lib/naming';
 import { PROJECT_STATUS_OPTIONS as PROJECT_STATUS_ORDER, projectStatusLabel } from '../lib/projectStatuses';
 import { EstimateRowMenu } from '../components/estimates/EstimateRowMenu';
 import { RecentlyDeletedModal } from '../components/estimates/RecentlyDeletedModal';
@@ -58,7 +59,7 @@ export default function Estimates() {
   }
 
   async function deleteEstimate(e: Estimate) {
-    const label = `${e.projects?.name || e.title || 'this estimate'} v${e.version}`;
+    const label = `${workingEstimateTitle(e)} v${e.version}`;
     const extra =
       e.status === 'approved' || e.status === 'sent_to_client'
         ? ` This version is marked "${e.status.replace(/_/g, ' ')}" -- deleting it removes that record entirely.`
@@ -201,7 +202,12 @@ export default function Estimates() {
                         onClick={() => navigate(`/estimates/${e.id}`)}
                         style={{ cursor: 'pointer', opacity: e.is_archived ? 0.55 : 1 }}
                       >
-                        <td className="sticky-col" style={{ fontWeight: 500 }}>{e.title || e.projects?.name || '—'}</td>
+                        <td className="sticky-col" style={{ fontWeight: 500 }}>
+                          <div>{workingEstimateTitle(e)}</div>
+                          {e.internal_title?.trim() && e.title?.trim() && e.internal_title.trim() !== e.title.trim() && (
+                            <div style={{ fontSize: 11, color: 'var(--t3)', fontWeight: 400 }}>Shown to client: {e.title}</div>
+                          )}
+                        </td>
                         <td>v{e.version}</td>
                         <td>{fmt(e.pm_fee_total)}</td>
                         <td>{fmt(e.construction_total_owner_price)}</td>

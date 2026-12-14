@@ -224,7 +224,10 @@ export interface Estimate {
   project_id: string;
   version: number;
   status: string;
+  /** Client-facing title. The only estimate name printed for a client. */
   title: string | null;
+  /** Team-only name. Absent until migration 0092 has been run. */
+  internal_title?: string | null;
   pm_fee_total: number | null;
   notes_internal: string | null;
   approval_deadline: string | null;
@@ -503,7 +506,10 @@ export interface Foreman {
 
 export interface Project {
   id: string;
+  /** Client-facing name. Proposals print the text before a |. */
   name: string;
+  /** Team-only name. Absent until migration 0092 has been run. */
+  internal_title?: string | null;
   address: string | null;
   zip: string | null;
   status: string;

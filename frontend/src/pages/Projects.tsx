@@ -8,6 +8,7 @@ import { api, ApiError } from '../api/client';
 import { useToast } from '../components/ui/Toast';
 import { useDndSensors } from '../hooks/useDndSensors';
 import { fmt } from '../lib/format';
+import { clientFacingProjectName, workingProjectName } from '../lib/naming';
 import type { Foreman, Project, ProjectBoardLayout } from '../types';
 import { NewProjectModal } from '../components/projects/NewProjectModal';
 import { ForemanChip } from '../components/projects/ForemanChip';
@@ -32,10 +33,6 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 const FILTERS = ['all', 'lead', 'vetting', 'estimating', 'proposed', 'pre_construction', 'active', 'closed', 'warranty', 'on_hold'];
-
-function projectTitle(name: string) {
-  return name.replace(/\|.*/, '').trim();
-}
 
 // Applies a saved custom section order on top of the app's canonical
 // pipeline order: statuses the user has explicitly arranged come first, in
@@ -173,7 +170,7 @@ export default function Projects() {
   async function handleDelete(project: Project) {
     if (
       !window.confirm(
-        `Permanently delete "${projectTitle(project.name)}"? Its tasks, notes, and files will be deleted too. This can't be undone.`
+        `Permanently delete "${workingProjectName(project)}"? Its tasks, notes, and files will be deleted too. This can't be undone.`
       )
     )
       return;
@@ -413,7 +410,10 @@ function ProjectCard({
       }}
     >
       <div className="pi">
-        <div className="pn">{projectTitle(p.name)}</div>
+        <div className="pn">{workingProjectName(p)}</div>
+        {p.internal_title?.trim() && (
+          <div className="ps" style={{ marginTop: -2 }}>Shown to client: {clientFacingProjectName(p.name)}</div>
+        )}
         <div className="ps">
           {p.clients ? `${p.clients.first_name || ''} ${p.clients.last_name || ''}`.trim() : 'No client'}
           {p.project_type ? ` · ${p.project_type}` : ''}

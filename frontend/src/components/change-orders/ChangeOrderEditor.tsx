@@ -4,6 +4,7 @@ import { api, ApiError } from '../../api/client';
 import { openDatePicker } from '../../lib/datePicker';
 import { useToast } from '../ui/Toast';
 import { EditableTitle } from '../ui/EditableTitle';
+import { CollapsibleNotes } from '../ui/CollapsibleNotes';
 import { fmt } from '../../lib/format';
 import { pdfExportFilename, triggerDownload } from '../../lib/download';
 import { LineItemModal } from '../estimates/LineItemModal';
@@ -314,16 +315,16 @@ export function ChangeOrderEditor({ coId, onChanged }: { coId: string; onChanged
             onBlur={(e) => saveField('description', e.target.value.trim() || null)}
           />
         </div>
-        <div className="fg">
-          <label className="fl">Internal notes</label>
+        <CollapsibleNotes storageKey={`change-order:${co.id}`} title="Internal notes (team only, never shown to client)" text={notesInternal} empty="No internal notes yet.">
           <textarea
             className="fi"
             value={notesInternal}
             onChange={(e) => setNotesInternal(e.target.value)}
             onBlur={(e) => saveField('notes_internal', e.target.value.trim() || null)}
+            rows={5}
           />
-          <div className="m-sub">For the team only -- not shown to the client, including on the PDF export.</div>
-        </div>
+          <div className="m-sub">For the team only. This stays off the PDF.</div>
+        </CollapsibleNotes>
       </div>
 
       <div className="card" style={{ padding: '14px 20px', display: 'flex', justifyContent: 'flex-end', gap: 10, alignItems: 'center' }}>

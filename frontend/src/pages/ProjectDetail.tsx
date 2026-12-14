@@ -11,6 +11,8 @@ import type { CalendarEvent, ChangeOrder, CostCodeVariance, Estimate, FinancialS
 import { NewNoteModal } from '../components/projects/NewNoteModal';
 import { NewProjectModal } from '../components/projects/NewProjectModal';
 import { statusOptionsIncluding } from '../lib/projectStatuses';
+import { clientFacingProjectName, workingEstimateTitle, workingProjectName } from '../lib/naming';
+import { CollapsibleNotes } from '../components/ui/CollapsibleNotes';
 import { NewChangeOrderModal } from '../components/change-orders/NewChangeOrderModal';
 import { ChangeOrderDetailModal } from '../components/change-orders/ChangeOrderDetailModal';
 import { CostCodeItemsModal } from '../components/projects/CostCodeItemsModal';
@@ -361,7 +363,12 @@ export default function ProjectDetail() {
       </button>
       <div className="ph">
         <div>
-          <h1>{project.name.replace(/\|.*/, '').trim()}</h1>
+          <h1>{workingProjectName(project)}</h1>
+          {project.internal_title?.trim() && (
+            <p style={{ fontSize: 12, color: 'var(--t3)', margin: '2px 0 0' }}>
+              Shown to client: {clientFacingProjectName(project.name)}
+            </p>
+          )}
           <p style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {project.clients ? (
               <Link to={`/clients/${project.clients.id}`} style={{ color: 'var(--blue)' }}>
@@ -474,6 +481,14 @@ export default function ProjectDetail() {
                 <span className="iv">{project.address || '—'}{project.city ? `, ${project.city}` : ''} {project.state}</span>
               </div>
               <div className="ir">
+                <span className="ik">Client-facing name (shown to client)</span>
+                <span className="iv">{clientFacingProjectName(project.name) || '—'}</span>
+              </div>
+              <div className="ir">
+                <span className="ik">Internal title (team only, never shown to client)</span>
+                <span className="iv">{project.internal_title?.trim() || '—'}</span>
+              </div>
+              <div className="ir">
                 <span className="ik">Type</span>
                 <span className="iv">{project.project_type || '—'}</span>
               </div>
@@ -522,8 +537,11 @@ export default function ProjectDetail() {
               )}
             </div>
             <div>
-              <div className="ibt">Internal notes</div>
-              <p style={{ fontSize: 13, color: 'var(--t2)', lineHeight: 1.5 }}>{project.internal_notes || 'No notes yet.'}</p>
+              <CollapsibleNotes
+                storageKey={`project:${project.id}`}
+                title="Internal notes (team only, never shown to client)"
+                text={project.internal_notes || ''}
+              />
             </div>
           </div>
         </div>
@@ -602,7 +620,12 @@ export default function ProjectDetail() {
                     .sort((a, b) => b.version - a.version)
                     .map((e) => (
                       <tr key={e.id} onClick={() => navigate(`/estimates/${e.id}`)} style={{ cursor: 'pointer' }}>
-                        <td className="sticky-col" style={{ fontWeight: 500 }}>{e.title || `Version ${e.version}`}</td>
+                        <td className="sticky-col" style={{ fontWeight: 500 }}>
+                          <div>{workingEstimateTitle(e)}</div>
+                          {e.internal_title?.trim() && e.title?.trim() && e.internal_title.trim() !== e.title.trim() && (
+                            <div style={{ fontSize: 11, color: 'var(--t3)', fontWeight: 400 }}>Shown to client: {e.title}</div>
+                          )}
+                        </td>
                         <td>v{e.version}</td>
                         <td style={{ textAlign: 'right' }}>{fmt(e.grand_total_owner_price)}</td>
                         <td>
@@ -1002,7 +1025,7 @@ export default function ProjectDetail() {
       {id && (
         <FathomImportWidget
           projectId={id}
-          projectName={project.name.replace(/\|.*/, '').trim()}
+          projectName={clientFacingProjectName(project.name)}
           onImported={loadTasks}
           onNoteAdded={loadNotes}
         />

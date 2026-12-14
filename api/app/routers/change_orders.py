@@ -12,6 +12,7 @@ from reportlab.lib.units import inch
 from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer
 
 from .. import line_items
+from ..client_facing import client_facing_project_name
 from ..change_order_utils import compute_sop_breach
 from ..deps import CurrentUser, get_current_user
 from ..pdf_export import (
@@ -232,7 +233,7 @@ async def export_change_order_pdf(co_id: str, _: CurrentUser = Depends(get_curre
     co = _attach_breach(rows[0])
     project = co.get("projects") or {}
     breadcrumb = breadcrumb_for(project)
-    project_name = (project.get("name") or "").split("|")[0].strip()
+    project_name = client_facing_project_name(project)
     items = await line_items.list_items("change_order_id", co_id)
 
     buf = io.BytesIO()
@@ -329,7 +330,7 @@ async def export_change_order_excel(co_id: str, _: CurrentUser = Depends(get_cur
         raise HTTPException(status_code=404, detail="Change order not found")
     co = _attach_breach(rows[0])
     project = co.get("projects") or {}
-    project_name = (project.get("name") or "").split("|")[0].strip()
+    project_name = client_facing_project_name(project)
     co_number = f"CO-{str(co.get('co_number') or '?').zfill(3)}"
     items = await line_items.list_items("change_order_id", co_id)
 

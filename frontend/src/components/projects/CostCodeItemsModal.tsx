@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { api } from '../../api/client';
 import { fmt } from '../../lib/format';
+import { CollapsibleNotes } from '../ui/CollapsibleNotes';
 import type { CostCodeItem } from '../../types';
 
 // A read-only preview of what's actually behind one Budget-vs-actual row --
@@ -86,10 +87,7 @@ export function CostCodeItemsModal({
                 </div>
               )}
               {item.notes_internal && (
-                <div>
-                  <div style={{ fontSize: 11, color: 'var(--t2)', textTransform: 'uppercase', marginBottom: 3 }}>Internal notes</div>
-                  <div style={{ fontSize: 13, color: 'var(--t2)' }}>{item.notes_internal}</div>
-                </div>
+                <CollapsibleNotes storageKey={`line-item:${item.id}`} title="Internal notes" text={item.notes_internal} />
               )}
             </div>
           ))}

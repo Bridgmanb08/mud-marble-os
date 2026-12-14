@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { IconArrowLeft, IconPlus, IconUpload } from '@tabler/icons-react';
 import { api } from '../api/client';
 import { fmt, fmtD } from '../lib/format';
+import { workingProjectName } from '../lib/naming';
 import { useToast } from '../components/ui/Toast';
 import { NewInvoiceModal } from '../components/invoices/NewInvoiceModal';
 import { NewChangeOrderModal } from '../components/change-orders/NewChangeOrderModal';
@@ -69,7 +70,7 @@ export default function JobImportWizard() {
       </button>
       <div className="ph">
         <div>
-          <h1>{project ? project.name.replace(/\|.*/, '').trim() : 'Loading…'}</h1>
+          <h1>{project ? workingProjectName(project) : 'Loading…'}</h1>
           <p>
             Job import portal —{' '}
             <Link to={`/projects/${projectId}`} style={{ color: 'var(--blue)' }}>
