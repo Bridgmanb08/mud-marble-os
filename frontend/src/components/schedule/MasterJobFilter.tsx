@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { IconSearch } from '@tabler/icons-react';
 import { JobColorDot } from './JobColorDot';
+import { projectStatusLabel } from '../../lib/projectStatuses';
 import type { Project } from '../../types';
 
 interface MasterJobFilterProps {
@@ -53,7 +54,7 @@ export function MasterJobFilter({ projects, selected, onChange, onProjectColorCh
         <option value="">All statuses</option>
         {statuses.map((s) => (
           <option key={s} value={s} style={{ textTransform: 'capitalize' }}>
-            {s.replace(/_/g, ' ')}
+            {projectStatusLabel(s)}
           </option>
         ))}
       </select>

@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends
 
 from ..deps import CurrentUser, get_current_user
+from ..project_statuses import CONSTRUCTION_PERFORMANCE_STATUSES
 from ..schemas.sub_intelligence import (
     ChangeOrderTypeBreakdown,
     ProjectPerformance,
@@ -23,7 +24,7 @@ CO_TYPES = [
     ("unforeseen", "Unforeseen conditions"),
 ]
 
-PROJECT_PERFORMANCE_STATUSES = {"active", "closed", "warranty", "punch_list"}
+PROJECT_PERFORMANCE_STATUSES = CONSTRUCTION_PERFORMANCE_STATUSES
 
 
 @router.get("", response_model=SubIntelligenceSummary)

@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../../api/client';
 import { Modal } from '../ui/Modal';
 import { openDatePicker } from '../../lib/datePicker';
-import { statusOptionsIncluding } from '../../lib/projectStatuses';
+import { projectStatusLabel, statusOptionsIncluding } from '../../lib/projectStatuses';
 import { TitlePricingWarning } from '../ui/TitlePricingWarning';
 import { NewProjectWizard } from './NewProjectWizard';
 import { ForemenModal } from './ForemenModal';
@@ -193,7 +193,7 @@ function EditProjectModal({ onClose, onCreated, project }: NewProjectModalProps 
             <select className="fi" value={status} onChange={(e) => setStatus(e.target.value)}>
               {statusOptionsIncluding(status).map((s) => (
                 <option key={s} value={s}>
-                  {s.replace(/_/g, ' ')}
+                  {projectStatusLabel(s)}
                 </option>
               ))}
             </select>

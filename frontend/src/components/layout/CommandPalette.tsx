@@ -20,6 +20,7 @@ import {
   IconPlus,
 } from '@tabler/icons-react';
 import { api } from '../../api/client';
+import { projectStatusLabel } from '../../lib/projectStatuses';
 import { useAuth } from '../../auth/AuthContext';
 import { clientFacingProjectName, workingProjectName } from '../../lib/naming';
 import type { Project } from '../../types';
@@ -95,9 +96,9 @@ export function CommandPalette() {
       const client = clientFacingProjectName(p.name);
       return {
       id: `job-${p.id}`,
-      group: 'Jobs' as const,
+      group: 'Jobs',
       label: working,
-      sublabel: client && client !== working ? `${p.status} · Shown to client: ${client}` : p.status,
+      sublabel: client && client !== working ? `${projectStatusLabel(p.status)} · Shown to client: ${client}` : projectStatusLabel(p.status),
       icon: IconBriefcase,
       action: () => navigate(`/projects/${p.id}`),
       };

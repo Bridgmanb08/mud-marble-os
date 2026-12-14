@@ -125,7 +125,20 @@ async def update_board_layout(body: ProjectBoardLayoutUpdate, current_user: Curr
         await db_patch("project_board_layout", existing[0]["id"], updates)
     else:
         merged = {"status_order": [], "collapsed_statuses": [], **updates}
-        await db_post("project_board_layout", {"user_id": current_user.id, **merged})
+        try:
+            await db_post("project_board_layout", {"user_id": current_user.id, **merged})
+        except HTTPException as exc:
+            # Two saves can both see "no row yet" and both insert. The unique
+            # user_id constraint rejects the second; update the row that won.
+            if "23505" not in str(exc.detail):
+                raise
+            existing = await db_get(
+                "project_board_layout", f"?user_id=eq.{current_user.id}&select=id,status_order,collapsed_statuses"
+            )
+            if not existing:
+                raise
+            merged = {**existing[0], **updates}
+            await db_patch("project_board_layout", existing[0]["id"], updates)
     return ProjectBoardLayoutOut(status_order=merged.get("status_order", []), collapsed_statuses=merged.get("collapsed_statuses", []))
 
 

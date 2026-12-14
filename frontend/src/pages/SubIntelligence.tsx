@@ -5,6 +5,7 @@ import { useToast } from '../components/ui/Toast';
 import { DesktopOnlyNotice } from '../components/ui/DesktopOnlyNotice';
 import { useIsMobile } from '../hooks/useMediaQuery';
 import { fmt, fmtD } from '../lib/format';
+import { projectStatusLabel } from '../lib/projectStatuses';
 import type { SubIntelligenceSummary } from '../types';
 
 const CATEGORY_NAMES: Record<string, string> = {
@@ -197,7 +198,7 @@ export default function SubIntelligence() {
                       {p.co_total > 0 ? `+${fmt(p.co_total)}` : '—'}
                     </td>
                     <td style={{ textAlign: 'right' }}>
-                      <span className="badge bg-gray">{p.status.replace('_', ' ')}</span>
+                      <span className={`badge ${p.status === 'blue_tape' ? 'bg-tape' : 'bg-gray'}`}>{projectStatusLabel(p.status)}</span>
                     </td>
                   </tr>
                 ))

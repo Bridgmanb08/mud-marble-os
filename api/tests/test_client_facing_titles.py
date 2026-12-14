@@ -139,7 +139,7 @@ def test_two_quoted_original_titles_are_left_alone():
 
 
 def test_migration_adds_columns_and_does_not_rewrite_client_titles():
-    sql = (ROOT / "supabase/migrations/0092_internal_titles.sql").read_text().lower()
+    sql = (ROOT / "supabase/migrations/0094_internal_titles.sql").read_text().lower()
     assert "add column if not exists internal_title text" in sql
     assert "alter table estimates" in sql
     assert "alter table projects" in sql

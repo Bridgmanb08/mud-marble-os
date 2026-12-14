@@ -4,6 +4,7 @@ import { IconArrowLeft, IconGift, IconUsers, IconX, IconBriefcase } from '@table
 import { api, ApiError } from '../api/client';
 import { useToast } from '../components/ui/Toast';
 import { fmt } from '../lib/format';
+import { projectStatusLabel } from '../lib/projectStatuses';
 import { ReferralPicker } from '../components/clients/ReferralPicker';
 import { EntityTagList } from '../components/tags/EntityTagList';
 import type { Client, ClientProjectSummary, PersonTag } from '../types';
@@ -393,8 +394,8 @@ export default function ClientDetail() {
               }}
             >
               <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 500 }}>{p.name.replace(/\|.*/, '').trim()}</div>
-              <span className="badge bg-gray" style={{ textTransform: 'capitalize' }}>
-                {p.status.replace(/_/g, ' ')}
+              <span className={`badge ${p.status === 'blue_tape' ? 'bg-tape' : 'bg-gray'}`}>
+                {projectStatusLabel(p.status)}
               </span>
               <div style={{ fontSize: 12, color: 'var(--t2)', textAlign: 'right', minWidth: 130 }}>
                 {p.contract_value ? `${fmt(p.contract_value)} contract` : '—'}

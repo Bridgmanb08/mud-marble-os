@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { IconBriefcase, IconChevronDown, IconSearch } from '@tabler/icons-react';
 import { api } from '../../api/client';
 import { workingProjectName } from '../../lib/naming';
+import { projectStatusLabel } from '../../lib/projectStatuses';
 import type { Project } from '../../types';
 
 export function JobSwitcher() {
@@ -82,7 +83,7 @@ export function JobSwitcher() {
                   }}
                 >
                   <div style={{ fontSize: 13 }}>{workingProjectName(p)}</div>
-                  <div style={{ fontSize: 11, color: 'var(--t3)', textTransform: 'capitalize' }}>{p.status}</div>
+                  <div style={{ fontSize: 11, color: 'var(--t3)' }}>{projectStatusLabel(p.status)}</div>
                 </button>
               ))
             )}
