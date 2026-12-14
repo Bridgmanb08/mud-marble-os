@@ -29,3 +29,8 @@ def test_blue_tape_counts_as_open_work():
 
 def test_blue_tape_label():
     assert project_status_label("blue_tape") == "Blue Tape"
+
+
+def test_punch_list_is_not_a_project_status():
+    assert "punch_list" not in PROJECT_STATUS_OPTIONS
+    assert "punch_list" not in FIELD_JOB_STATUSES

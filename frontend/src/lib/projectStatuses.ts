@@ -18,7 +18,6 @@ export const PROJECT_STATUS_OPTIONS = [
   'closed',
   'warranty',
   'on_hold',
-  'punch_list',
   'lost',
 ] as const;
 
@@ -33,7 +32,6 @@ export const PROJECT_STATUS_LABEL: Record<string, string> = {
   closed: 'Closed',
   warranty: 'Warranty',
   on_hold: 'On Hold',
-  punch_list: 'Punch List',
   lost: 'Lost',
 };
 
@@ -53,7 +51,6 @@ export const PROJECT_STATUS_BADGE: Record<string, string> = {
   pre_construction: 'bg-purple',
   lead: 'bg-gray',
   vetting: 'bg-gray',
-  punch_list: 'bg-purple',
   on_hold: 'bg-amber',
   lost: 'bg-red',
 };

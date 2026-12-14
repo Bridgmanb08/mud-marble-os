@@ -18,20 +18,17 @@ PROJECT_STATUS_OPTIONS = (
     "closed",
     "warranty",
     "on_hold",
-    "punch_list",
     "lost",
 )
 
 # Still on the tools: construction underway, including the final walkthrough.
 # Dashboard "Active builds", client-communication follow-up, and the project
-# timeline use this. On hold, closed, warranty, and lost do not. The older
-# punch_list value is left out here so jobs already on that status keep the
-# dashboard behavior they have today; new walkthrough work is blue_tape.
+# timeline use this. On hold, closed, warranty, and lost do not.
+# punch_list used to be this walkthrough stage; those jobs are blue_tape now.
 FIELD_JOB_STATUSES = frozenset({"active", "blue_tape"})
 
-# Past the estimated completion date and still not closed. Punch list was
-# already treated this way; blue tape is the same kind of late finish.
-OVERDUE_TO_CLOSE_STATUSES = frozenset({"active", "punch_list", "blue_tape"})
+# Past the estimated completion date and still not closed.
+OVERDUE_TO_CLOSE_STATUSES = frozenset({"active", "blue_tape"})
 
 # A meeting transcript or the in-app assistant can still attach work to these.
 # Blue tape is current work. Closed, warranty, lost, and on hold are not.
@@ -49,10 +46,9 @@ MEETING_PROJECT_STATUSES = (
 INACTIVE_PROJECT_STATUSES = frozenset({"closed", "lost", "warranty"})
 
 # Sub Intelligence "project performance" is real construction jobs, including
-# ones that have already closed. Leads and pre-construction stay out. Blue
-# tape belongs with active and punch list.
+# ones that have already closed. Leads and pre-construction stay out.
 CONSTRUCTION_PERFORMANCE_STATUSES = frozenset(
-    {"active", "blue_tape", "closed", "warranty", "punch_list"}
+    {"active", "blue_tape", "closed", "warranty"}
 )
 
 PROJECT_STATUS_LABEL = {
@@ -66,7 +62,6 @@ PROJECT_STATUS_LABEL = {
     "closed": "Closed",
     "warranty": "Warranty",
     "on_hold": "On Hold",
-    "punch_list": "Punch List",
     "lost": "Lost",
 }
 
