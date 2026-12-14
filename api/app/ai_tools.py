@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 from .supabase_client import db_get, db_patch
+from .project_statuses import PROJECT_STATUS_OPTIONS
 
 MAX_LIMIT = 50
 
@@ -309,7 +310,10 @@ TOOLS: list[dict] = [
         "input_schema": {
             "type": "object",
             "properties": {
-                "status": {"type": "string", "description": "Exact status, e.g. lead, estimating, proposed, pre_construction, active, closed, warranty"},
+                "status": {
+                    "type": "string",
+                    "description": "Exact status: " + ", ".join(PROJECT_STATUS_OPTIONS),
+                },
                 "health_status": {"type": "string", "description": "green, yellow, or red"},
                 "name_contains": {"type": "string", "description": "Case-insensitive substring of project name or address"},
                 "limit": {"type": "integer", "description": "Max rows (default 20, max 50)"},

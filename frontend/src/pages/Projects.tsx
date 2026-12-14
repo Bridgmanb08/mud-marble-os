@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from '@dnd-kit/sortable';
@@ -15,34 +15,20 @@ import { ForemenModal } from '../components/projects/ForemenModal';
 import { useForemen } from '../hooks/useForemen';
 import { ProjectRowMenu } from '../components/projects/ProjectRowMenu';
 import { Skeleton } from '../components/ui/Skeleton';
-import { PROJECT_STATUS_OPTIONS as PROJECT_STATUS_ORDER, projectStatusLabel, statusOptionsIncluding } from '../lib/projectStatuses';
+import { FIELD_JOB_STATUSES, PROJECT_STATUS_BADGE, PROJECT_STATUS_OPTIONS as PROJECT_STATUS_ORDER, projectStatusLabel, statusOptionsIncluding } from '../lib/projectStatuses';
 
-const STATUS_BADGE: Record<string, string> = {
-  active: 'bg-green',
-  closed: 'bg-green',
-  warranty: 'bg-blue',
-  estimating: 'bg-amber',
-  proposed: 'bg-blue',
-  pre_construction: 'bg-purple',
-  lead: 'bg-gray',
-  vetting: 'bg-gray',
-  punch_list: 'bg-purple',
-  on_hold: 'bg-amber',
-  lost: 'bg-red',
-};
-
-const FILTERS = ['all', 'lead', 'vetting', 'estimating', 'proposed', 'pre_construction', 'active', 'closed', 'warranty', 'on_hold'];
+const FILTERS = ['all', 'lead', 'vetting', 'estimating', 'proposed', 'pre_construction', 'active', 'blue_tape', 'closed', 'warranty', 'on_hold'];
 
 function projectTitle(name: string) {
   return name.replace(/\|.*/, '').trim();
 }
 
 // Applies a saved custom section order on top of the app's canonical
-// pipeline order: statuses the user has explicitly arranged come first, in
-// their saved order; any status with projects that isn't in that saved
-// order yet (a brand-new status, or the very first load before anything's
-// been customized) falls back to its normal pipeline position instead of
-// vanishing or landing somewhere arbitrary.
+// pipeline order. Statuses the user has explicitly arranged stay in that
+// order. A status that isn't in the saved order yet (a brand-new status
+// such as Blue Tape, or the first load before anything's been customized)
+// is inserted at its pipeline position, so it shows up between its
+// neighbors instead of being stuck at the end.
 function orderedStatuses(customOrder: string[], present: string[]): string[] {
   if (customOrder.length === 0) {
     const known = PROJECT_STATUS_ORDER.filter((s) => present.includes(s));
@@ -53,7 +39,27 @@ function orderedStatuses(customOrder: string[], present: string[]): string[] {
   const missing = present.filter((s) => !customOrder.includes(s));
   const missingKnown = PROJECT_STATUS_ORDER.filter((s) => missing.includes(s));
   const missingRest = missing.filter((s) => !(PROJECT_STATUS_ORDER as readonly string[]).includes(s)).sort();
-  return [...known, ...missingKnown, ...missingRest];
+  // A saved order from before a status existed would otherwise stick the new
+  // section on the end. Drop it into its pipeline slot instead, so Blue Tape
+  // lands between Active and Closed even when someone has rearranged sections.
+  let order = [...known];
+  for (const status of missingKnown) order = insertAtPipelinePosition(order, status);
+  return [...order, ...missingRest];
+}
+
+function insertAtPipelinePosition(order: string[], status: string): string[] {
+  const canonIndex = PROJECT_STATUS_ORDER.indexOf(status as (typeof PROJECT_STATUS_ORDER)[number]);
+  let insertAt = order.length;
+  for (let i = 0; i < order.length; i++) {
+    const idx = PROJECT_STATUS_ORDER.indexOf(order[i] as (typeof PROJECT_STATUS_ORDER)[number]);
+    if (idx !== -1 && idx > canonIndex) {
+      insertAt = i;
+      break;
+    }
+  }
+  const next = [...order];
+  next.splice(insertAt, 0, status);
+  return next;
 }
 
 export default function Projects() {
@@ -70,6 +76,13 @@ export default function Projects() {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const toast = useToast();
   const sensors = useDndSensors();
+  // Collapse used to call saveLayout from inside the setState updater. React's
+  // dev strict mode runs that updater twice, so the first two saves both tried
+  // to insert the user's layout row and the second one failed. The ref is the
+  // value the click just wrote; the queue waits for the previous save so a
+  // fast second click updates that row instead of inserting another.
+  const collapsedRef = useRef<Record<string, boolean>>({});
+  const layoutQueue = useRef<Promise<void>>(Promise.resolve());
 
   async function load() {
     try {
@@ -87,7 +100,9 @@ export default function Projects() {
       .get<ProjectBoardLayout>('/projects/board-layout')
       .then((layout) => {
         setStatusOrder(layout.status_order);
-        setCollapsed(Object.fromEntries(layout.collapsed_statuses.map((s) => [s, true])));
+        const nextCollapsed = Object.fromEntries(layout.collapsed_statuses.map((s) => [s, true]));
+        collapsedRef.current = nextCollapsed;
+        setCollapsed(nextCollapsed);
       })
       .catch(() => {
         // No saved layout yet (or failed to load) -- canonical order,
@@ -117,20 +132,21 @@ export default function Projects() {
     return orderedStatuses(statusOrder, [...map.keys()]).map((status) => ({ status, items: map.get(status)! }));
   }, [filtered, statusOrder]);
 
-  async function saveLayout(next: { status_order?: string[]; collapsed_statuses?: string[] }) {
-    try {
-      await api.put('/projects/board-layout', next);
-    } catch (e) {
-      toast(e instanceof ApiError ? e.message : 'Failed to save your project board layout', true);
-    }
+  function saveLayout(next: { status_order?: string[]; collapsed_statuses?: string[] }) {
+    layoutQueue.current = layoutQueue.current.catch(() => undefined).then(async () => {
+      try {
+        await api.put('/projects/board-layout', next);
+      } catch (e) {
+        toast(e instanceof ApiError ? e.message : 'Failed to save your project board layout', true);
+      }
+    });
   }
 
   function toggleCollapsed(status: string) {
-    setCollapsed((prev) => {
-      const next = { ...prev, [status]: !prev[status] };
-      saveLayout({ collapsed_statuses: Object.keys(next).filter((s) => next[s]) });
-      return next;
-    });
+    const next = { ...collapsedRef.current, [status]: !collapsedRef.current[status] };
+    collapsedRef.current = next;
+    setCollapsed(next);
+    saveLayout({ collapsed_statuses: Object.keys(next).filter((s) => next[s]) });
   }
 
   function handleSectionDragEnd(event: DragEndEvent) {
@@ -145,7 +161,7 @@ export default function Projects() {
     saveLayout({ status_order: reordered });
   }
 
-  const activeCount = projects?.filter((p) => p.status === 'active').length ?? 0;
+  const activeCount = projects?.filter((p) => FIELD_JOB_STATUSES.has(p.status)).length ?? 0;
   const totalContractValue = projects?.reduce((s, p) => s + (p.contract_value || 0), 0) ?? 0;
 
   async function handleStatusChange(project: Project, newStatus: string) {
@@ -225,7 +241,7 @@ export default function Projects() {
         <div className="filters">
           {FILTERS.map((f) => (
             <button key={f} className={`fb${filter === f ? ' on' : ''}`} onClick={() => setFilter(f)}>
-              {f === 'all' ? 'All' : f.replace('_', ' ')}
+              {f === 'all' ? 'All' : projectStatusLabel(f)}
             </button>
           ))}
         </div>
@@ -423,7 +439,7 @@ function ProjectCard({
         <ForemanChip foreman={foreman} />
         {p.contract_value ? <span style={{ fontSize: 12, color: 'var(--t2)' }}>{fmt(p.contract_value)}</span> : null}
         <select
-          className={`badge ${STATUS_BADGE[p.status] || 'bg-gray'}`}
+          className={`badge ${PROJECT_STATUS_BADGE[p.status] || 'bg-gray'}`}
           style={{ border: 'none', WebkitAppearance: 'none', appearance: 'none', cursor: 'pointer', textTransform: 'capitalize', font: 'inherit' }}
           value={p.status}
           title="Change status"
@@ -436,7 +452,7 @@ function ProjectCard({
         >
           {statusOptionsIncluding(p.status).map((s) => (
             <option key={s} value={s}>
-              {s.replace('_', ' ')}
+              {projectStatusLabel(s)}
             </option>
           ))}
         </select>
