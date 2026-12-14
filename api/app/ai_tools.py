@@ -206,7 +206,7 @@ async def search_estimates(
         parts.append(f"status=eq.{_q(status)}")
     parts.append("order=version.desc")
     parts.append(f"limit={_limit(limit)}")
-    parts.append("select=id,project_id,version,status,grand_total_owner_price,created_at,projects(name)")
+    parts.append("select=id,project_id,version,status,title,grand_total_owner_price,created_at,projects(name)")
     return await db_get("estimates", "?" + "&".join(parts))
 
 
@@ -411,7 +411,7 @@ TOOLS: list[dict] = [
     },
     {
         "name": "search_estimates",
-        "description": "Search estimates/proposals by project or status. Returns version, status, and grand total owner price. Use this for questions about a job's estimate/proposal status or value.",
+        "description": "Search estimates/proposals by project or status. Returns version, status, the client-facing title, and grand total owner price. title is what a client sees. The team-only internal_title and notes_internal are on the estimate itself (update_estimate_details while you are in an estimate). Use this for questions about a job's estimate/proposal status or value.",
         "input_schema": {
             "type": "object",
             "properties": {

@@ -13,6 +13,7 @@ from reportlab.lib.units import inch
 from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from .. import branding
+from ..client_facing import client_facing_estimate_title, client_facing_project_name
 from ..deps import CurrentUser, get_current_user
 from ..project_statuses import INACTIVE_PROJECT_STATUSES
 from ..estimate_defaults import DEFAULT_CLOSING_TEXT
@@ -129,7 +130,7 @@ async def search_line_items(
             LineItemReference(
                 id=r["id"],
                 estimate_id=r["estimate_id"],
-                project_name=(proj.get("name") or "").split("|")[0].strip() or None,
+                project_name=client_facing_project_name(proj) or None,
                 project_status=proj.get("status"),
                 estimate_version=est.get("version"),
                 estimate_created_at=est.get("created_at"),
@@ -289,6 +290,9 @@ async def duplicate_estimate(estimate_id: str, _: CurrentUser = Depends(get_curr
                 "status": "draft",
                 "title": original.get("title"),
                 "notes_internal": original.get("notes_internal"),
+                # Only when the column exists (migration 0094), so duplicating
+                # never breaks on a database that hasn't run it yet.
+                **({"internal_title": original.get("internal_title")} if "internal_title" in original else {}),
                 "approval_deadline": original.get("approval_deadline"),
                 "introductory_text": original.get("introductory_text"),
                 "closing_text": original.get("closing_text") or DEFAULT_CLOSING_TEXT,
@@ -397,7 +401,7 @@ async def export_estimate_pdf(estimate_id: str, _: CurrentUser = Depends(get_cur
     estimate, groups = await _gather_export_data(estimate_id)
     project = estimate.get("projects") or {}
     breadcrumb = breadcrumb_for(project)
-    project_name = (project.get("name") or "").split("|")[0].strip()
+    project_name = client_facing_project_name(project)
 
     buf = io.BytesIO()
     # Slightly tighter side margins than reportlab's 1in default (0.6in,
@@ -421,7 +425,7 @@ async def export_estimate_pdf(estimate_id: str, _: CurrentUser = Depends(get_cur
     body = s["body"]
 
     elements = build_letterhead(s, PAGE_WIDTH, breadcrumb)
-    title_text = _xml_escape(estimate.get("title")) if estimate.get("title") else f"Proposal for {_xml_escape(breadcrumb)}"
+    title_text = _xml_escape(client_facing_estimate_title(estimate, f"Proposal for {breadcrumb}"))
     elements.append(Paragraph(title_text, s["title"]))
     address = (project.get("address") or "").strip() or project_name
     if address:
@@ -505,14 +509,14 @@ async def export_estimate_pdf(estimate_id: str, _: CurrentUser = Depends(get_cur
 async def export_estimate_excel(estimate_id: str, _: CurrentUser = Depends(get_current_user)):
     estimate, groups = await _gather_export_data(estimate_id)
     project = estimate.get("projects") or {}
-    project_name = (project.get("name") or "").split("|")[0].strip()
+    project_name = client_facing_project_name(project)
 
     wb = Workbook()
     ws = wb.active
     ws.title = "Proposal"
     header_font = Font(bold=True)
 
-    ws.append([estimate.get("title") or f"Proposal for {project_name}"])
+    ws.append([client_facing_estimate_title(estimate, f"Proposal for {project_name}")])
     ws["A1"].font = Font(bold=True, size=14)
     ws.append([])
 

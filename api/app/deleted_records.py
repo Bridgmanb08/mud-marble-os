@@ -44,6 +44,7 @@ async def snapshot_estimate(estimate_id: str, deleted_by: Optional[str]) -> None
             "summary": {
                 "project_name": project_name,
                 "title": estimate.get("title"),
+                "internal_title": estimate.get("internal_title"),
                 "version": estimate.get("version"),
                 "status": estimate.get("status"),
                 "grand_total_owner_price": estimate.get("grand_total_owner_price"),

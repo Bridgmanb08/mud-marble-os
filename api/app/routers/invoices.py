@@ -12,6 +12,7 @@ from reportlab.lib.units import inch
 from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer
 
 from .. import line_items
+from ..client_facing import client_facing_project_name
 from ..deps import CurrentUser, get_current_user
 from ..pdf_export import (
     STATUS_COLORS,
@@ -412,7 +413,7 @@ async def export_invoice_pdf(invoice_id: str, _: CurrentUser = Depends(get_curre
     )
     project = invoice.get("projects") or {}
     breadcrumb = breadcrumb_for(project)
-    project_name = (project.get("name") or "").split("|")[0].strip()
+    project_name = client_facing_project_name(project)
 
     buf = io.BytesIO()
     doc = SimpleDocTemplate(
@@ -501,7 +502,7 @@ async def export_invoice_excel(invoice_id: str, _: CurrentUser = Depends(get_cur
         "invoice_line_items", f"?invoice_id=eq.{invoice_id}&order=sort_order.asc&select=*,cost_codes(code,name)"
     )
     project = invoice.get("projects") or {}
-    project_name = (project.get("name") or "").split("|")[0].strip()
+    project_name = client_facing_project_name(project)
 
     wb = Workbook()
     ws = wb.active

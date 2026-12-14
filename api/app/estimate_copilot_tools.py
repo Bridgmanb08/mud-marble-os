@@ -346,7 +346,9 @@ async def _tool_get_estimate_summary(estimate_id: str, **_ignored) -> dict:
 async def _tool_get_project_context(estimate_id: str, **_ignored) -> dict:
     """What the estimate is FOR: the project's details and the other versions
     of this estimate, so pricing and scope get judged against the actual job."""
-    estimates = await db_get("estimates", f"?id=eq.{estimate_id}&select=project_id,version,status,title,notes_internal")
+    # select=* so a database that has not run migration 0094 still answers.
+    # internal_title is included below only when the column is present.
+    estimates = await db_get("estimates", f"?id=eq.{estimate_id}&select=*")
     if not estimates:
         return {"error": "estimate not found"}
     est = estimates[0]
@@ -359,10 +361,25 @@ async def _tool_get_project_context(estimate_id: str, **_ignored) -> dict:
         db_get("change_orders", f"?project_id=eq.{est['project_id']}&select=co_number,title,status,owner_price"),
     )
     project = projects[0] if projects else {}
-    keep = ("name", "address", "status", "start_date", "estimated_completion", "contract_value", "description", "notes")
+    keep = (
+        "name",
+        "internal_title",
+        "address",
+        "status",
+        "start_date",
+        "estimated_completion",
+        "contract_value",
+        "description",
+        "notes",
+        "internal_notes",
+    )
     return {
         "project": {k: project.get(k) for k in keep if project.get(k) is not None},
-        "this_estimate": {k: est.get(k) for k in ("version", "status", "title", "notes_internal") if est.get(k) is not None},
+        "this_estimate": {
+            k: est.get(k)
+            for k in ("version", "status", "title", "internal_title", "notes_internal")
+            if est.get(k) is not None
+        },
         "all_versions": versions,
         "change_orders": cos,
     }
@@ -436,7 +453,7 @@ async def _tool_update_estimate_details(estimate_id: str, **fields) -> dict:
     """The proposal's own text and notes -- not its status (approving an
     estimate has side effects on the project's contract value, so that stays
     a deliberate click in the app)."""
-    allowed = ("title", "introductory_text", "closing_text", "notes_internal", "approval_deadline")
+    allowed = ("title", "internal_title", "introductory_text", "closing_text", "notes_internal", "approval_deadline")
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
         return {"error": f"nothing to update -- allowed fields: {', '.join(allowed)}"}
@@ -747,14 +764,30 @@ ESTIMATE_TOOLS: list[dict] = [
     },
     {
         "name": "update_estimate_details",
-        "description": "Edit the proposal's own fields: title, introductory_text, closing_text, notes_internal, approval_deadline (YYYY-MM-DD). Cannot change the estimate's status.",
+        "description": (
+            "Edit this estimate's own fields. title is the client-facing title printed on the proposal — "
+            "do not put profit, margin, $/SF, or other internal pricing in it. internal_title is the team-only "
+            "name and is never printed for a client. notes_internal is team-only commentary and is never "
+            "printed for a client. Also introductory_text, closing_text, and approval_deadline (YYYY-MM-DD). "
+            "Cannot change the estimate's status."
+        ),
         "input_schema": {
             "type": "object",
             "properties": {
-                "title": {"type": "string"},
+                "title": {
+                    "type": "string",
+                    "description": "Client-facing title printed on the proposal. No profit, margin, or $/SF targets.",
+                },
+                "internal_title": {
+                    "type": "string",
+                    "description": "Team-only name. Never printed for a client. Use this for profit targets and working labels.",
+                },
                 "introductory_text": {"type": "string"},
                 "closing_text": {"type": "string"},
-                "notes_internal": {"type": "string"},
+                "notes_internal": {
+                    "type": "string",
+                    "description": "Team-only notes. Never printed for a client.",
+                },
                 "approval_deadline": {"type": "string"},
             },
         },

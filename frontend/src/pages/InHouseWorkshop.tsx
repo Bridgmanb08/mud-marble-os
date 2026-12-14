@@ -4,6 +4,7 @@ import { IconArrowLeft, IconPlus } from '@tabler/icons-react';
 import { api, ApiError } from '../api/client';
 import { useToast } from '../components/ui/Toast';
 import { fmt, fmtD } from '../lib/format';
+import { workingProjectName } from '../lib/naming';
 import { NewTransactionModal } from '../components/inhouse/NewTransactionModal';
 import { ProjectSubcontractorCard } from '../components/inhouse/ProjectSubcontractorCard';
 import { useReferenceData } from '../reference-data/ReferenceDataContext';
@@ -236,7 +237,7 @@ export default function InHouseWorkshop() {
 
       <div className="ph">
         <div>
-          <h1>{project.name.replace(/\|.*/, '').trim()}</h1>
+          <h1>{workingProjectName(project)}</h1>
           <p>Financial workshop — budget, cost-code categorization, and subcontractor payments</p>
         </div>
       </div>

@@ -22,6 +22,7 @@ import {
 import { api } from '../../api/client';
 import { projectStatusLabel } from '../../lib/projectStatuses';
 import { useAuth } from '../../auth/AuthContext';
+import { clientFacingProjectName, workingProjectName } from '../../lib/naming';
 import type { Project } from '../../types';
 
 interface PaletteItem {
@@ -90,14 +91,18 @@ export function CommandPalette() {
   }, [open]);
 
   const items = useMemo<PaletteItem[]>(() => {
-    const jobItems: PaletteItem[] = projects.map((p) => ({
+    const jobItems: PaletteItem[] = projects.map((p) => {
+      const working = workingProjectName(p);
+      const client = clientFacingProjectName(p.name);
+      return {
       id: `job-${p.id}`,
       group: 'Jobs',
-      label: p.name.replace(/\|.*/, '').trim(),
-      sublabel: projectStatusLabel(p.status),
+      label: working,
+      sublabel: client && client !== working ? `${projectStatusLabel(p.status)} · Shown to client: ${client}` : projectStatusLabel(p.status),
       icon: IconBriefcase,
       action: () => navigate(`/projects/${p.id}`),
-    }));
+      };
+    });
 
     const quickActions: PaletteItem[] = [
       { id: 'qa-task', group: 'Quick actions', label: 'New task', icon: IconPlus, action: () => navigate('/tasks?new=1') },

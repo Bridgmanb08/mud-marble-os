@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { IconFileSpreadsheet, IconMicrophone, IconVideo, IconX } from '@tabler/icons-react';
 import { api, ApiError } from '../../api/client';
 import { Modal } from '../ui/Modal';
+import { TitlePricingWarning } from '../ui/TitlePricingWarning';
 import { useForemen } from '../../hooks/useForemen';
 import { useToast } from '../ui/Toast';
 import { isAudioFile, isVideoFile } from '../../lib/siteWalkMedia';
@@ -43,6 +44,7 @@ export function NewProjectWizard({
   const [state, setState] = useState('');
   const [zip, setZip] = useState('');
   const [name, setName] = useState('');
+  const [internalTitle, setInternalTitle] = useState('');
   const [nameEdited, setNameEdited] = useState(false);
   const [clientId, setClientId] = useState('');
   const [foremanId, setForemanId] = useState('');
@@ -126,6 +128,7 @@ export function NewProjectWizard({
     try {
       project = await api.post<Project>('/projects', {
         name: name.trim(),
+        ...(internalTitle.trim() ? { internal_title: internalTitle.trim() } : {}),
         address: address.trim() || null,
         city: city.trim() || null,
         state: state.trim() || null,
@@ -215,8 +218,11 @@ export function NewProjectWizard({
         {step === 'name' && (
           <>
             <div style={{ fontSize: 22, fontWeight: 600, marginBottom: 4 }}>What should we call it?</div>
-            <p style={{ color: 'var(--t2)', fontSize: 14, marginBottom: 16 }}>Something you'll recognize in a list -- the address or the client's name works well.</p>
+            <p style={{ color: 'var(--t2)', fontSize: 14, marginBottom: 16 }}>
+              The client-facing name is what proposals and invoices print. Add an internal title when the team needs a different working name.
+            </p>
             <div className="fg">
+              <label className="fl">Client-facing name (shown to client)</label>
               <input
                 ref={firstField}
                 className="fi"
@@ -227,6 +233,16 @@ export function NewProjectWizard({
                   setNameEdited(true);
                 }}
                 placeholder="4040 N Park Ave - Smith kitchen"
+              />
+              <TitlePricingWarning value={name} />
+            </div>
+            <div className="fg">
+              <label className="fl">Internal title (team only, never shown to client)</label>
+              <input
+                className="fi"
+                value={internalTitle}
+                onChange={(e) => setInternalTitle(e.target.value)}
+                placeholder="Optional working name"
               />
             </div>
             <div className="fg">

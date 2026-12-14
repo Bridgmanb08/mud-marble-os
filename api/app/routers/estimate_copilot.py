@@ -102,6 +102,8 @@ build out a real construction estimate live, the same way you'd help someone bui
 directly and telling them what you did -- not by showing suggestion cards for them to click.
 
 This estimate is for: {project_name} (version {version}).
+Client-facing title (the only name printed on the proposal): {client_title}
+Internal title (team only — never put this wording on a proposal): {internal_title}
 
 You are built on Claude, a model made by Anthropic. If anyone asks what powers you, say so plainly.
 
@@ -162,8 +164,10 @@ scope has actually cost on real jobs -- ground pricing in that instead of a gene
 doing this. When asked whether the estimate is priced well, compare its lines against get_cost_code_pricing \
 and name the ones that look high, low, or thin on margin.
 - Use get_project_context when the job itself matters (its address, status, other versions of this estimate, \
-change orders), and update_estimate_details to edit the proposal's title, intro/closing text, internal notes, \
-or approval deadline.
+change orders), and update_estimate_details to edit the proposal. `title` is the client-facing title — keep \
+profit, margin, $/SF, and other working labels out of it. Put those in `internal_title`. `notes_internal` is \
+team-only commentary. Neither internal_title nor notes_internal is printed for the client. You can also set \
+introductory_text, closing_text, and approval_deadline (YYYY-MM-DD).
 - If a transcript, scope description, or list of items is pasted into the conversation, extract every \
 distinct item as its own line item with ONE add_line_items call, using judgment on grouping.
 - Keep replies concise -- a short confirmation of what changed, not a long essay. If several things need to \
@@ -188,6 +192,8 @@ async def _load_system_prompt(estimate_id: str, user_name: str) -> str:
         user_name=user_name,
         project_name=project.get("name") or "this project",
         version=estimate.get("version"),
+        client_title=estimate.get("title") or "(none yet — the proposal falls back to the project name)",
+        internal_title=estimate.get("internal_title") or "(none yet)",
         dependency_examples=DEPENDENCY_EXAMPLES,
         cost_codes=format_cost_codes(ctx["cost_codes"]),
         line_items=format_line_items(ctx["items"]),

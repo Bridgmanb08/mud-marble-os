@@ -8,6 +8,7 @@ import type { ChangeOrder } from '../types';
 import { NewChangeOrderModal } from '../components/change-orders/NewChangeOrderModal';
 import { ChangeOrderDetailModal } from '../components/change-orders/ChangeOrderDetailModal';
 import { CoPaymentSelect } from '../components/change-orders/CoPaymentSelect';
+import { CollapsibleNotes } from '../components/ui/CollapsibleNotes';
 
 const TYPE_BADGE: Record<string, string> = { oversight: 'bg-amber', client_addition: 'bg-blue', unforeseen: 'bg-red' };
 const STATUS_BADGE: Record<string, string> = { pending: 'bg-gray', sent: 'bg-amber', approved: 'bg-green', rejected: 'bg-red' };
@@ -173,8 +174,8 @@ export default function ChangeOrders() {
             </div>
             {co.description && <div style={{ fontSize: 12, color: 'var(--t2)', marginTop: 6 }}>{co.description}</div>}
             {co.notes_internal && (
-              <div style={{ fontSize: 11.5, color: 'var(--t3)', fontStyle: 'italic', marginTop: 4 }}>
-                Internal: {co.notes_internal}
+              <div style={{ marginTop: 8 }} onClick={(e) => e.stopPropagation()}>
+                <CollapsibleNotes storageKey={`change-order-list:${co.id}`} title="Internal notes" text={co.notes_internal} />
               </div>
             )}
           </div>

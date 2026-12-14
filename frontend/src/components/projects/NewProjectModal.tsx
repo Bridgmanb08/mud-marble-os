@@ -3,6 +3,7 @@ import { api, ApiError } from '../../api/client';
 import { Modal } from '../ui/Modal';
 import { openDatePicker } from '../../lib/datePicker';
 import { projectStatusLabel, statusOptionsIncluding } from '../../lib/projectStatuses';
+import { TitlePricingWarning } from '../ui/TitlePricingWarning';
 import { NewProjectWizard } from './NewProjectWizard';
 import { ForemenModal } from './ForemenModal';
 import { useForemen } from '../../hooks/useForemen';
@@ -16,6 +17,7 @@ interface NewProjectModalProps {
 
 interface ProjectFormValues {
   name: string;
+  internalTitle: string;
   address: string;
   city: string;
   state: string;
@@ -33,6 +35,7 @@ interface ProjectFormValues {
 function valuesFromProject(project: Project): ProjectFormValues {
   return {
     name: project.name || '',
+    internalTitle: project.internal_title || '',
     address: project.address || '',
     city: project.city || '',
     state: project.state || '',
@@ -53,6 +56,7 @@ function valuesFromProject(project: Project): ProjectFormValues {
 function toPayload(v: ProjectFormValues) {
   return {
     name: v.name.trim(),
+    internal_title: v.internalTitle.trim() || null,
     address: v.address.trim() || null,
     city: v.city.trim() || null,
     state: v.state.trim() || null,
@@ -76,6 +80,7 @@ export function NewProjectModal({ onClose, onCreated, project }: NewProjectModal
 
 function EditProjectModal({ onClose, onCreated, project }: NewProjectModalProps & { project: Project }) {
   const [name, setName] = useState(project?.name || '');
+  const [internalTitle, setInternalTitle] = useState(project?.internal_title || '');
   const [address, setAddress] = useState(project?.address || '');
   const [city, setCity] = useState(project?.city || '');
   const [state, setState] = useState(project?.state || '');
@@ -101,13 +106,14 @@ function EditProjectModal({ onClose, onCreated, project }: NewProjectModalProps 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
-      setError('Project name is required.');
+      setError('Client-facing name is required.');
       return;
     }
     setSaving(true);
     setError('');
     const values = {
       name,
+      internalTitle,
       address,
       city,
       state,
@@ -152,8 +158,14 @@ function EditProjectModal({ onClose, onCreated, project }: NewProjectModalProps 
       <form onSubmit={handleSubmit}>
         {error && <div className="merr">{error}</div>}
         <div className="fg">
-          <label className="fl">Project name</label>
+          <label className="fl">Client-facing name (shown to client)</label>
           <input className="fi" value={name} onChange={(e) => setName(e.target.value)} placeholder="4040 N Park Ave Renovation" />
+          <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 4 }}>Proposals print the text before a |.</div>
+          <TitlePricingWarning value={name} />
+        </div>
+        <div className="fg">
+          <label className="fl">Internal title (team only, never shown to client)</label>
+          <input className="fi" value={internalTitle} onChange={(e) => setInternalTitle(e.target.value)} placeholder="Working name, profit target, or other team label" />
         </div>
         <div className="fr">
           <div className="fg">
@@ -245,7 +257,7 @@ function EditProjectModal({ onClose, onCreated, project }: NewProjectModalProps 
           </div>
         </div>
         <div className="fg">
-          <label className="fl">Notes</label>
+          <label className="fl">Internal notes (team only, never shown to client)</label>
           <textarea className="fi" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Site visit observations…" />
         </div>
         <div className="ma">
