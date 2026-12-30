@@ -13,6 +13,7 @@ from reportlab.lib.units import inch
 from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from .. import branding
+from ..content_disposition import content_disposition_attachment
 from ..deps import CurrentUser, get_current_user
 from ..project_statuses import INACTIVE_PROJECT_STATUSES
 from ..estimate_defaults import DEFAULT_CLOSING_TEXT
@@ -497,7 +498,7 @@ async def export_estimate_pdf(estimate_id: str, _: CurrentUser = Depends(get_cur
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": content_disposition_attachment(filename)},
     )
 
 
@@ -566,5 +567,5 @@ async def export_estimate_excel(estimate_id: str, _: CurrentUser = Depends(get_c
     return Response(
         content=excel_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": content_disposition_attachment(filename)},
     )
