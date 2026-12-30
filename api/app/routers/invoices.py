@@ -12,6 +12,7 @@ from reportlab.lib.units import inch
 from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer
 
 from .. import line_items
+from ..content_disposition import content_disposition_attachment
 from ..deps import CurrentUser, get_current_user
 from ..pdf_export import (
     STATUS_COLORS,
@@ -487,7 +488,7 @@ async def export_invoice_pdf(invoice_id: str, _: CurrentUser = Depends(get_curre
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": content_disposition_attachment(filename)},
     )
 
 
@@ -555,5 +556,5 @@ async def export_invoice_excel(invoice_id: str, _: CurrentUser = Depends(get_cur
     return Response(
         content=excel_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": content_disposition_attachment(filename)},
     )
